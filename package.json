@@ -1,0 +1,78 @@
+{
+  "name": "@sebastienrousseau/dotfiles",
+  "version": "0.2.554",
+  "description": "The Trusted Shell Platform — Universal dotfiles managed by Chezmoi. Features Bash & Zsh for macOS, Linux & WSL. Rust modern tooling & enterprise-grade security.",
+  "main": "install.sh",
+  "bin": {
+    "dotfiles-install": "./install.sh"
+  },
+  "scripts": {
+    "prepack": "node scripts/qa/verify-npm-package.mjs",
+    "test": "bash ./scripts/qa/reliability-audit.sh",
+    "test:quick": "bash ./scripts/qa/reliability-audit.sh --quick",
+    "test:unit": "bash ./scripts/qa/reliability-audit.sh --unit-only",
+    "test:integration": "bash ./scripts/qa/reliability-audit.sh --with-integration",
+    "examples": "bash ./scripts/qa/validate-examples.sh",
+    "lint": "shellcheck install.sh scripts/**/*.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebastienrousseau/dotfiles.git"
+  },
+  "keywords": [
+    "dotfiles",
+    "shell",
+    "zsh",
+    "bash",
+    "chezmoi",
+    "macos",
+    "linux",
+    "wsl",
+    "neovim",
+    "tmux",
+    "developer-tools",
+    "cli",
+    "automation",
+    "devops",
+    "security",
+    "nix",
+    "home-manager",
+    "starship",
+    "mise",
+    "age-encryption",
+    "terminal",
+    "configuration-management",
+    "infrastructure-as-code"
+  ],
+  "author": {
+    "name": "Sebastien Rousseau",
+    "email": "sebastienrousseau@users.noreply.github.com",
+    "url": "https://sebastienrousseau.com"
+  },
+  "license": "Apache-2.0 OR MIT",
+  "bugs": {
+    "url": "https://github.com/sebastienrousseau/dotfiles/issues"
+  },
+  "homepage": "https://dotfiles.io/",
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/sebastienrousseau"
+  },
+  "engines": {
+    "node": ">=18.0.0 <27.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "files": [
+    "install.sh",
+    "tools/ci/install-chezmoi-verified.sh",
+    "tools/README.md",
+    "README.md",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "CHANGELOG.md",
+    "package.json"
+  ]
+}
