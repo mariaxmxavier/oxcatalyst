@@ -3,8 +3,20 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check } from '../../ai/shared/hooks/checks/python-format.mjs';
+import { editedPythonFiles } from '../../ai/shared/hooks/python-files.mjs';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../../scripts/harness/lib.ts';
+
+test('Codex patch move checks the destination file', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'python-move-'));
+  try {
+    const file = join(cwd, 'new.py');
+    writeFileSync(file, 'x = 1\n');
+    const command = '*** Begin Patch\n*** Update File: old.py\n*** Move to: new.py\n@@\n-x=1\n+x = 1\n*** End Patch';
+    const files = editedPythonFiles({ cwd, hook_event_name: 'PostToolUse', tool_name: 'apply_patch', tool_input: { command } });
+    expect(files).toEqual([file]);
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
 
 test('reports reformatted Python and allows when Black is missing', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'python-format-'));

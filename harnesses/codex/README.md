@@ -17,7 +17,7 @@ Hook command schemas are vendored from OpenAI Codex's
 Their exact release tag is recorded in [`schemas/VERSION`](schemas/VERSION) and `schemas/source.json`.
 `bun run sync:codex-hook-schemas` updates them from the latest stable GitHub release, or from a
 specified tag such as `bun run sync:codex-hook-schemas rust-v0.169.0`. The checked-in set can be
-compared offline with `bun run check:codex-hook-schemas`.
+compared with `bun run check:codex-hook-schemas`, which requires network access to GitHub.
 
 | Source | Installed as | Mode |
 |---|---|---|
@@ -59,6 +59,14 @@ call. Review and trust each new registration in Codex's `/hooks` view.
 | id | Event | Matcher | Does |
 |---|---|---|---|
 | `harness-session-start` | SessionStart | `startup\|resume` | Adds a reminder that dotfiles manage the agent configuration |
+
+For regular sessions, the pinned Codex 0.172.0 source queues a `SessionStart` with source
+`compact` when it installs a compaction result. Its
+[integration tests](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/core/tests/suite/hooks.rs#L2188)
+cover context delivery after manual compaction and during automatic compaction within a turn.
+The [hook dispatcher](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/core/src/hook_runtime.rs#L133)
+skips this start event for subagent sessions, so the snapshot restore is not guaranteed there.
+These are upstream source and test findings; a live, trusted hook run has not yet been verified.
 
 `tests/ai/codex-harness.test.ts` runs every Codex-bound hook through the exact registered command
 (`commandWindows` on Windows) with its fixtures, and validates input and output against

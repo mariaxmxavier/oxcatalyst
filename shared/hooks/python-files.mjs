@@ -8,8 +8,9 @@ export function editedPythonFiles(event) {
   let paths = [];
   if (['Write', 'Edit'].includes(event.tool_name) && typeof input?.file_path === 'string') paths = [input.file_path];
   if (event.tool_name === 'apply_patch') {
-    const patch = typeof input === 'string' ? input : input?.patch ?? input?.input;
-    if (typeof patch === 'string') paths = [...patch.matchAll(/^\*\*\* (?:Add|Update) File: (.+)$/gm)].map(m => m[1].trim());
+    // Codex emits the apply_patch contents as tool_input.command in Pre/PostToolUse.
+    const patch = typeof input === 'string' ? input : input?.command ?? input?.patch ?? input?.input;
+    if (typeof patch === 'string') paths = [...patch.matchAll(/^\*\*\* (?:(?:Add|Update) File|Move to): (.+)$/gm)].map(m => m[1].trim());
   }
   try {
     const root = realpathSync(event.cwd);

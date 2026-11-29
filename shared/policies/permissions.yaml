@@ -72,7 +72,7 @@ rules:
     decision: allow
     description: >-
       Message subagents, teammates and other sessions. Not rendered for Claude yet: the
-      vendored settings schema (2.1.326) rejects the tool name in a permission rule, and the
+      vendored SchemaStore settings schema rejects the tool name in a permission rule, and the
       tools reference lists SendMessage as needing no permission, so the rule changes nothing.
       Add `claude: SendMessage` once the schema accepts it.
     rule: {}

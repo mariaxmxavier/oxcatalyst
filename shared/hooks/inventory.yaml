@@ -82,3 +82,10 @@ hooks:
     matcher: { claude: "", codex: "" }
     timeout: 10
     status: Saving compaction snapshot
+
+  - id: desktop-notify-stop
+    description: Notify when the main Claude agent finishes a response.
+    event: Stop
+    matcher: { claude: "" }
+    timeout: 10
+    status: Running desktop-notify-stop

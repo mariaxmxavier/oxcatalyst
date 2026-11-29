@@ -1,1 +1,1 @@
-{"input":{"tool_name":"apply_patch","tool_input":{"patch":"*** Begin Patch\n*** Update File: x.py\n*** End Patch"}},"files":{"x.py":"x=  1\n"},"expect":"context","harnesses":["codex"]}
+{"input":{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: x.py\n*** End Patch"}},"files":{"x.py":"x=  1\n"},"expect":"context","harnesses":["codex"]}

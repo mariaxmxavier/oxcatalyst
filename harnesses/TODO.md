@@ -58,19 +58,21 @@ Codex matcher: `apply_patch`; the file paths come from the `*** Add File:` / `**
       comes out right the first time.
 
 ### H15: desktop notification
-- [ ] Claude: a `Notification` hook with matchers `permission_prompt|idle_prompt|agent_needs_input|agent_completed`
+- [x] Claude: a `Notification` hook with matchers `permission_prompt|idle_prompt|agent_needs_input|agent_completed`
       (verify the names in the schema). It shows an OS toast:
       - Windows: `powershell.exe` + WinRT `ToastNotificationManager`, no BurntToast;
       - macOS: `osascript`;
       - Linux: `notify-send`.
 
       Run it detached and fail open. Pass the text through env/argv and never splice it into script source.
-- [ ] Codex: there is **no** Notification hook event. Wire `notify = [...]` in
+- [x] Codex: there is **no** Notification hook event. Wire `notify = [...]` in
       `ai/harnesses/codex/config.toml` to a small adapter in `ai/harnesses/codex/hooks/`. Codex passes
       the payload as one JSON argv arg (`agent-turn-complete`). Resolve `$CODEX_HOME` or `~/.codex`
       without an absolute machine path. Document how this differs from `tui.notifications = true`
       and avoid double toasts.
 - [x] Unit-test the event → `{title, body}` step and the per-OS command builder with a mocked spawn.
+- [ ] Verify notifications in the live harnesses. Claude's Stop notification reports a response,
+      which can precede another Stop hook continuing work; background sessions may also notify.
 
 ### H16: compaction snapshot
 - [x] `compact-snapshot` (Claude PreCompact): write `{session_id, trigger, custom_instructions, cwd, branch,
@@ -80,18 +82,19 @@ Codex matcher: `apply_patch`; the file paths come from the `*** Add File:` / `**
       stdout, because stdout becomes compaction instructions. Prune files older than 7 days.
 - [x] `compact-restore` (Claude SessionStart, matcher `compact`): re-inject the snapshot as
       `additionalContext`.
-- [ ] Codex: PreCompact/PostCompact can't add context. Bind only if Codex SessionStart fires after
+- [x] Codex: PreCompact/PostCompact can't add context. Bind only if Codex SessionStart fires after
       compaction (check the vendored schema). If a snapshot dir is added under `$CODEX_HOME`, add it
-      to `[runtime].keep`.
+      to `[runtime].keep`. Pinned upstream runtime and integration tests confirm root-session
+      dispatch; they exclude subagent sessions. Live verification remains pending.
 
 ## 2. Home-directory cleanup: not done
 - [ ] **C18 plugins:** move `~/.claude/plugins/{cache,marketplaces,installed_plugins.json,known_marketplaces.json}`
       to `~/.claude-backups/<timestamp>/plugins`. Do it with no Claude session running, because sessions
       load plugins. The harness already sets `enabledPlugins: {}`.
 - [ ] Decide whether to clear `~/.codex/plugins` too (not requested yet).
-- [ ] Install the harness: `dotfiles claude clean --dry-run` → `dotfiles claude clean`, then
-      `dotfiles codex clean --dry-run` → `dotfiles codex`. Nothing from the harness is installed yet. The live
-      `~/.claude/settings.json` and `~/.codex/config.toml` will be backed up and replaced.
+- [ ] Reconcile the installed harness after activation approval. Dry-runs show copied settings and
+      hook configuration have drifted; preserve live model preferences and Codex trust state, and
+      back up replaced files. The linked source files are already installed.
 - [ ] After install, trust the hooks in Codex `/hooks`, then check `/hooks`, `/agents`, `/skills` and
       the status line in both tools.
 
@@ -111,8 +114,9 @@ Already done (backups in `~/.claude-backups/20261129T100107`, `~/.codex-backups/
       missing. Re-sync before binding into those contexts.
 
 ## 4. Known gaps and follow-ups
-- [ ] `subagentStatusLine` (U10) is **deprecated** in 2.1.332 ("in favor of mods"). Its input
-      contract was read from the CLI binary, not from the docs. Port it to a mod before it stops working.
+- [ ] Verify the `AgentRow` mod interactively after activation, then remove the deprecated
+      `subagentStatusLine` fallback if the mod preserves the expected behavior. The mod passes the
+      plugin test host and is discoverable in an isolated configuration.
 - [ ] Ctrl+F: in fullscreen transcript mode Ctrl+F also pages down. The binding may close the
       transcript instead (Space still pages). Revisit if this gets in the way (`keybindings.md`).
 - [ ] `SendMessage` allow rule is kept in `ai/shared/policies/permissions.yaml` as intent but not
@@ -121,7 +125,7 @@ Already done (backups in `~/.claude-backups/20261129T100107`, `~/.codex-backups/
       (approval/sandbox rules) when a Codex renderer exists.
 - [ ] `plansDirectory` is fixed at `./docs/plans`. Category subfolders (`docs/plans/<category>/`)
       are a manual convention. Add a skill or hook if they should be automatic.
-- [ ] Shared skills: only `harness-doctor` and `harness-authoring` exist. Decide which skills to add
-      now that openspec and find-skills are gone.
+- [ ] Decide whether more shared skills are needed beyond `harness-doctor`, `harness-authoring`,
+      `okf-docs`, and `python-style`.
 - [ ] Rex session-start hook (from the old dotfiles) was dropped because rex is not installed.
       Re-add it only if Rex comes back.

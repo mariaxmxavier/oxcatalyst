@@ -97,6 +97,12 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" okf-docs",
             "timeout": 20,
             "statusMessage": "Checking OKF documentation"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" desktop-notify-stop",
+            "timeout": 10,
+            "statusMessage": "Running desktop-notify-stop"
           }
         ]
       }

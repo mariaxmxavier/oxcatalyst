@@ -85,6 +85,15 @@ describe("permissions render", () => {
   test("every policy rule has a description", () => {
     for (const rule of permissions.rules) expect(rule.description.length).toBeGreaterThan(10);
   });
+
+  test("binds SendMessage once the vendored settings schema accepts it", () => {
+    const schema = readJson(join(CLAUDE_SCHEMAS, "claude-code-settings.schema.json"));
+    const accepts = new Ajv({ strict: false }).compile(schema.$defs.permissionRule)("SendMessage");
+    const rule = permissions.rules.find((entry) => entry.id === "send-message");
+    expect(rule).toBeDefined();
+    if (accepts) expect(rule!.rule.claude).toBe("SendMessage");
+    else expect(rule!.rule.claude).toBeUndefined();
+  });
 });
 
 describe("hooks", () => {
@@ -102,7 +111,7 @@ describe("hooks", () => {
 
     test(`${intent.id} is registered and has fixtures`, () => {
       expect(command).toBeDefined();
-      if (!["PreCompact", "Notification"].includes(intent.event) && intent.id !== "compact-restore") expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
+      if (!["PreCompact", "Notification"].includes(intent.event) && !["compact-restore", "desktop-notify-stop"].includes(intent.id)) expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
     });
 
     for (const { name, fixture } of fixtures) {

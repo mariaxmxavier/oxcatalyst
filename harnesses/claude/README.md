@@ -161,7 +161,7 @@ key of `settings.json` from the inventory; `bun run check:claude-settings` fails
 
 Every entry runs `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs" <id>`.
 [`hooks/run.mjs`](hooks/run.mjs) is the only Claude-specific code. It reads the event, runs the
-check, and prints Claude's response. When the check allows, nothing is printed. A deny on
+check, and prints a system message, except for `PreCompact`, whose stdout must remain empty. A deny on
 `PreToolUse` uses `permissionDecision: "deny"`. Any error allows the call and goes to stderr.
 
 | id | Event | Matcher | Denies |
@@ -170,6 +170,13 @@ check, and prints Claude's response. When the check allows, nothing is printed. 
 | `npm-script-preference` | PreToolUse | Bash | `npx`, `bunx`, `pnpm dlx` and similar when a package.json script covers the binary |
 | `no-poll-loops` | PreToolUse | Bash | `sleep` inside loops and `watch -n` |
 | `okf-docs` | Stop | any | Ends the task only when each file it wrote has an OKF document (`okf-docs` skill) |
+| `desktop-notify` | Notification | permission, idle, agent input or background completion | Sends a desktop notification |
+| `desktop-notify-stop` | Stop | any | Sends a generic desktop notification when the main agent produces a response |
+
+Claude runs Stop hooks in parallel. A response notification can therefore appear before another
+Stop hook blocks and resumes work; it means a response was produced, not that the task is complete.
+Background agent-view sessions may also emit `agent_completed`, resulting in two notifications.
+The Stop notification omits the response text to avoid exposing it on the desktop.
 
 ## Workflows
 

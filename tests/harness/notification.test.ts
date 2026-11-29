@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { notificationForClaude, notificationForCodex, notificationCommand, sendNotification } from "../../ai/shared/hooks/notification.mjs";
+import { check as notifyStop } from "../../ai/shared/hooks/checks/desktop-notify-stop.mjs";
 
 describe("desktop notifications", () => {
+  test("notifies for a completed main-agent response without exposing its text", () => {
+    const sent = [];
+    const send = value => sent.push(value);
+    expect(notifyStop({ hook_event_name: "Stop", last_assistant_message: "Private response" }, { send })).toBeNull();
+    expect(sent).toEqual([{ title: "Claude Code", body: "Claude responded." }]);
+    notifyStop({ hook_event_name: "Stop", last_assistant_message: "" }, { send });
+    notifyStop({ hook_event_name: "SubagentStop", last_assistant_message: "Done" }, { send });
+    expect(sent).toHaveLength(1);
+  });
   test("maps Claude and Codex events and ignores malformed input", () => {
     expect(notificationForClaude({ hook_event_name: "Notification", title: "Approval", message: "Proceed?" })).toEqual({ title: "Approval", body: "Proceed?" });
     expect(notificationForClaude({ hook_event_name: "Notification", message: "" })).toBeNull();

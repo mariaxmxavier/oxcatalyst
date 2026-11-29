@@ -81,6 +81,12 @@ Codex specifics: it rejects blank `additionalContext`, `permissionDecision: "ask
 without `updatedInput`; the adapter never emits them. Codex shows each new hook in `/hooks` for the
 person to trust before it runs.
 
+At the pinned Codex 0.172 revision, shell commands arrive as `tool_name: "Bash"` with
+`tool_input.command`; `apply_patch` also places its patch text in `tool_input.command`. The names
+are hook-facing identities, not necessarily the model-facing tool names. See the pinned upstream
+[tool names](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/core/src/tools/hook_names.rs)
+and [apply_patch handler](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/core/src/tools/handlers/apply_patch.rs).
+
 ## Fixtures
 
 One JSON file per case, named `<allow|deny|context>-<case>.json`:
