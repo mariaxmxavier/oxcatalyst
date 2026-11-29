@@ -172,6 +172,8 @@ check, and prints a system message, except for `PreCompact`, whose stdout must r
 | `okf-docs` | Stop | any | Ends the task only when each file it wrote has an OKF document (`okf-docs` skill) |
 | `desktop-notify` | Notification | permission, idle, agent input or background completion | Sends a desktop notification |
 | `desktop-notify-stop` | Stop | any | Sends a generic desktop notification when the main agent produces a response |
+| `mermaid-validate` | PostToolUse | Write\|Edit | Validates Mermaid diagrams written by a file edit; blocks on syntax errors |
+| `mermaid-prompt` | UserPromptSubmit | any | Adds context to load `mermaid-graph` for diagram requests |
 
 Claude runs Stop hooks in parallel. A response notification can therefore appear before another
 Stop hook blocks and resumes work; it means a response was produced, not that the task is complete.

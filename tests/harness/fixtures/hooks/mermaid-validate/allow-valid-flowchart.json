@@ -1,0 +1,1 @@
+{"input":{"tool_name":"Write","tool_input":{"file_path":"docs/ok.md","content":"x"},"tool_response":{}},"files":{"docs/ok.md":"# Flow\n\n```mermaid\nflowchart LR\n A[Start] --> B[End]\n```\n"},"expect":"allow","harnesses":["claude"]}

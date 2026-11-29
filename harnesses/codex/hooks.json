@@ -58,6 +58,13 @@
             "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" python-docstrings) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" python-docstrings) & if errorlevel 1 exit /b 0",
             "timeout": 10,
             "statusMessage": "Checking Python docstrings"
+          },
+          {
+            "type": "command",
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'mermaid-validate'],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" mermaid-validate) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" mermaid-validate) & if errorlevel 1 exit /b 0",
+            "timeout": 20,
+            "statusMessage": "Checking Mermaid diagrams"
           }
         ]
       }
@@ -71,6 +78,20 @@
             "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" compact-snapshot) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" compact-snapshot) & if errorlevel 1 exit /b 0",
             "timeout": 10,
             "statusMessage": "Saving compaction snapshot"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "\"\"",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'mermaid-prompt'],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" mermaid-prompt) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" mermaid-prompt) & if errorlevel 1 exit /b 0",
+            "timeout": 5,
+            "statusMessage": "Checking for diagram requests"
           }
         ]
       }

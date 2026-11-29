@@ -59,6 +59,8 @@ call. Review and trust each new registration in Codex's `/hooks` view.
 | id | Event | Matcher | Does |
 |---|---|---|---|
 | `harness-session-start` | SessionStart | `startup\|resume` | Adds a reminder that dotfiles manage the agent configuration |
+| `mermaid-validate` | PostToolUse | `Write\|Edit\|apply_patch` | Validates Mermaid diagrams written by a file edit; blocks on syntax errors |
+| `mermaid-prompt` | UserPromptSubmit | any | Adds context to load `mermaid-graph` for diagram requests |
 
 For regular sessions, the pinned Codex 0.172.0 source queues a `SessionStart` with source
 `compact` when it installs a compaction result. Its

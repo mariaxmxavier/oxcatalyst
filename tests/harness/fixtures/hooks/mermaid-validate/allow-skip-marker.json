@@ -1,0 +1,1 @@
+{"input":{"tool_name":"Write","tool_input":{"file_path":"docs/skip.md","content":"x"},"tool_response":{}},"files":{"docs/skip.md":"# Flow\n\n```mermaid\n%% mermaid-skip\nflowchrt LR\n A[unclosed --> B\n```\n"},"expect":"allow","harnesses":["claude"]}

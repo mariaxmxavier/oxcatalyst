@@ -1,0 +1,1 @@
+{"input":{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: docs/x.md\n+# Flow\n+\n+```mermaid\n+flowchrt LR\n+ A-->B\n+```\n*** End Patch"}},"files":{"docs/x.md":"# Flow\n\n```mermaid\nflowchrt LR\n A-->B\n```\n"},"expect":"deny","harnesses":["codex"]}

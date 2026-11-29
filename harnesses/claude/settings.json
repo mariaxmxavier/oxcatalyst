@@ -122,6 +122,12 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" python-docstrings",
             "timeout": 10,
             "statusMessage": "Checking Python docstrings"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" mermaid-validate",
+            "timeout": 20,
+            "statusMessage": "Checking Mermaid diagrams"
           }
         ]
       }
@@ -160,6 +166,19 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" compact-snapshot",
             "timeout": 10,
             "statusMessage": "Saving compaction snapshot"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "\"\"",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" mermaid-prompt",
+            "timeout": 5,
+            "statusMessage": "Checking for diagram requests"
           }
         ]
       }
