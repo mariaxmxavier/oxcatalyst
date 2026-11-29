@@ -146,8 +146,21 @@ def load_harness(root, harness_id, home=None):
             raise ValueError(f"{name}: missing source {source}")
         if mode == "copy" and not source.is_file():
             raise ValueError(f"{name}: copy entries must be files")
+        if mode == "children" and "target" not in item:
+            # One link per skill folder inside the harness home (e.g. ~/.claude/skills/<skill>), so
+            # the home folder stays a real directory and anything the harness adds there is an extra.
+            if not source.is_dir():
+                raise ValueError(f"{name}: children entries require a directory source")
+            for child in sorted(source.iterdir(), key=lambda path: path.name):
+                if child.name.startswith(".") or child.is_symlink() or not child.is_dir() or not (child / "SKILL.md").is_file():
+                    continue
+                entries.append(Entry(
+                    f"{name}/{child.name}", child.resolve(), "link", codex_target.joinpath(*parts, child.name),
+                    codex_target, Path(*parts, child.name),
+                ))
+            continue
         if mode == "children":
-            if not source.is_dir() or "target" not in item:
+            if not source.is_dir():
                 raise ValueError(f"{name}: children entries require a directory source and target")
             external_root = _safe_target(item["target"], home)
             if external_root == codex_target or external_root.is_relative_to(codex_target) or codex_target.is_relative_to(external_root):
@@ -250,6 +263,21 @@ def extras(harness):
     return found
 
 
+def container_extras(harness):
+    """Items in an external children folder (such as ~/.agents/skills) that no entry declares."""
+    managed = {e.destination for e in harness.entries}
+    found = []
+    for container in harness.containers:
+        if not container.is_dir() or container.is_symlink():
+            continue
+        name = next(e.archive_name.parent for e in harness.entries if e.boundary == container) \
+            if any(e.boundary == container for e in harness.entries) else Path("external") / container.name
+        for child in sorted(container.iterdir(), key=lambda item: item.name):
+            if child not in managed:
+                found.append((child, name / child.name))
+    return found
+
+
 def foreign_files(harness):
     linked = [e for e in harness.entries if e.mode == "link" and e.source.is_dir()]
     if not linked or shutil.which("git") is None:
@@ -269,20 +297,29 @@ def foreign_files(harness):
 def report(harness):
     rows = [(entry_status(e), e.name, f"{e.mode} {e.source}") for e in harness.entries]
     rows += [("extra", name, "not part of the harness") for name in extras(harness)]
+    rows += [("extra", str(path), "not part of the harness") for path, _ in container_extras(harness)]
     rows += [("foreign", path, "untracked file inside a linked source") for path in foreign_files(harness)]
     return rows
 
 
+def print_event(kind, name, detail):
+    """Default event sink: the tab-separated lines `dotfiles <harness>` has always printed."""
+    if kind == "ok":
+        return
+    print(f"{'backup' if kind == 'extra' else kind}\t{name}\t{detail}", flush=True)
+
+
 class Backup:
-    def __init__(self, harness, dry_run):
+    def __init__(self, harness, dry_run, log=print_event):
+        self.log = log
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.folder = harness.backup_root / f"{stamp}-{uuid4().hex[:6]}"
         self.dry_run = dry_run
 
-    def move(self, path, archive_name=None):
+    def move(self, path, archive_name=None, kind="backup"):
         archive_name = Path(archive_name) if archive_name is not None else Path(path.name)
         destination = self.folder / archive_name
-        print(f"backup\t{path}\t{destination}", flush=True)
+        self.log(kind, str(path), str(destination))
         if not self.dry_run:
             destination.parent.mkdir(parents=True, exist_ok=True)
             os.replace(path, destination)
@@ -298,8 +335,12 @@ def install_entry(entry, path):
     os.replace(staging, path)
 
 
-def apply(harness, dry_run=False, clean=False):
-    backup = Backup(harness, dry_run)
+def apply(harness, dry_run=False, clean=False, log=print_event):
+    """Create or repair every entry, reporting each one to log(kind, name, detail).
+
+    kind is "ok" (unchanged), "link" or "copy" (installed), "backup" (moved out of the way)
+    or "extra" (unmanaged item moved to the backup folder by clean)."""
+    backup = Backup(harness, dry_run, log)
     if not dry_run:
         harness.target.mkdir(parents=True, exist_ok=True)
         for container in harness.containers:
@@ -316,22 +357,26 @@ def apply(harness, dry_run=False, clean=False):
             changed += 1
         status = "missing" if parent_conflict is not None and dry_run else entry_status(entry)
         if status == "ok":
+            log("ok", entry.name, str(entry.source))
             continue
         if status in ("conflict", "drifted"):
             backup.move(path, entry.archive_name)
-        print(f"{entry.mode}\t{entry.name}\t{entry.source}", flush=True)
+        log(entry.mode, entry.name, str(entry.source))
         if not dry_run:
             install_entry(entry, path)
         changed += 1
     if clean:
         for name in extras(harness):
-            backup.move(harness.target.joinpath(*name.split("/")), Path(name))
+            backup.move(harness.target.joinpath(*name.split("/")), Path(name), kind="extra")
+            changed += 1
+        for path, archive_name in container_extras(harness):
+            backup.move(path, archive_name, kind="extra")
             changed += 1
     return changed
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="dot <harness>", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog="dotfiles <harness>", description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=os.environ.get("DOTFILES_ROOT", DEFAULT_ROOT))
     parser.add_argument("harness", help="harness id from links.toml, such as claude")
     actions = parser.add_subparsers(dest="action")
@@ -360,7 +405,7 @@ def main(argv=None):
         elif args.dry_run:
             print(f"{harness.id}: dry run, {changed} change(s) planned, nothing changed")
     except (OSError, ValueError, KeyError) as error:
-        print(f"dot {args.harness}: {error}", file=sys.stderr)
+        print(f"dotfiles {args.harness}: {error}", file=sys.stderr)
         return 1
     return 0
 

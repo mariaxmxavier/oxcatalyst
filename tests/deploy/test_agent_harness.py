@@ -207,5 +207,54 @@ class AgentHarnessTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
 
+    def use_children_skills(self, target=None):
+        mode = 'mode = "children"\n' + (f'target = "{target}"\n' if target else "")
+        (self.root / "harness/harness.toml").write_text(
+            MANIFEST.replace('source = "shared/skills"\nmode = "link"\n', 'source = "shared/skills"\n' + mode),
+            encoding="utf-8",
+        )
+
+    def backed_up(self):
+        folder = self.home / ".claude-backups"
+        return {p.relative_to(next(folder.iterdir())).as_posix()
+                for p in folder.glob("*/**/*")} if folder.exists() else set()
+
+    def test_children_in_home_link_each_skill_and_clean_harness_additions(self):
+        self.use_children_skills()
+        (self.target / "skills/synced/account").mkdir(parents=True)
+        (self.target / "skills/synced/account/SKILL.md").write_text("cloud", encoding="utf-8")
+        result = self.invoke("clean")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        skills = self.target / "skills"
+        self.assertFalse(skills.is_symlink())
+        self.assertEqual((skills / "demo").resolve(), (self.root / "shared/skills/demo").resolve())
+        self.assertFalse((skills / "synced").exists())
+        self.assertIn("skills/synced/account/SKILL.md", self.backed_up())
+        self.assertFalse((self.root / "shared/skills/synced").exists())
+        self.assert_in_sync()
+
+    def test_children_replace_a_whole_folder_link(self):
+        self.target.mkdir()
+        (self.target / "skills").symlink_to(self.root / "shared/skills", target_is_directory=True)
+        self.use_children_skills()
+        result = self.invoke("clean")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.target / "skills").is_symlink())
+        self.assertTrue((self.target / "skills/demo").is_symlink())
+        self.assertTrue((self.root / "shared/skills/demo/SKILL.md").is_file())
+        self.assert_in_sync()
+
+    def test_clean_moves_unmanaged_items_from_external_children_folder(self):
+        external = self.home / ".agents/skills"
+        self.use_children_skills("${HOME}/.agents/skills")
+        (external / "stray").mkdir(parents=True)
+        result = self.invoke("clean")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((external / "demo").is_symlink())
+        self.assertFalse((external / "stray").exists())
+        self.assertIn("external/skills/stray", self.backed_up())
+        self.assert_in_sync()
+
+
 if __name__ == "__main__":
     unittest.main()
