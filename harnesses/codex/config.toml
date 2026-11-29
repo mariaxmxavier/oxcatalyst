@@ -30,6 +30,16 @@ approvals_reviewer = "user"
 notify = ["node", "-e", 'import(require("node:url").pathToFileURL(require("node:path").join(process.env.CODEX_HOME || require("node:path").join(require("node:os").homedir(), ".codex"), "hook-adapters/dotfiles/notify.mjs")).href)']
 
 # ---------------------------------------------------------------------------
+# MCP servers
+# ---------------------------------------------------------------------------
+
+# Ruflo (Xavier) coordination server, shared with Claude (ai/shared/mcp/ruflo/start.mjs).
+[mcp_servers.ruflo]
+command = "node"
+args = ["-e", 'import(require("node:url").pathToFileURL(require("node:path").join(process.env.CODEX_HOME || require("node:path").join(require("node:os").homedir(), ".codex"), "mcp/ruflo/start.mjs")).href).then((m) => m.main())']
+startup_timeout_sec = 60
+
+# ---------------------------------------------------------------------------
 # TUI
 # ---------------------------------------------------------------------------
 

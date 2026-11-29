@@ -15,6 +15,7 @@ Bun tests for the agent harnesses.
 * [keybindings.test.ts](keybindings.test.ts.md) - Conformance test for ai/harnesses/claude/keybindings.json (installed as ~/.claude/keybindings.json).
 * [no-poll-loops.test.ts](no-poll-loops.test.ts.md) - Bun tests for no poll loops.
 * [notification.test.ts](notification.test.ts.md) - Bun tests for notification.
+* [ruflo-mcp.test.ts](ruflo-mcp.test.ts.md) - Shared Ruflo MCP launcher and its Claude and Codex wiring.
 * [python-hooks.test.ts](python-hooks.test.ts.md) - Bun tests for python hooks.
 * [statusline.test.ts](statusline.test.ts.md) - Tests for the Claude Code status line (ai/harnesses/claude/statusline).
 * [schema-sync.test.ts](schema-sync.test.ts.md) - Tests schema staging and preservation of non-generated files.
