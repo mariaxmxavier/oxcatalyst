@@ -10,20 +10,20 @@ resource: /ai/shared/skills/okf-docs/SKILL.md
 
 # OKF documentation
 
-The `okf-docs` Stop hook ends a task only when every file it wrote has an OKF document. This skill
-says what each document contains. Hand-written prose without frontmatter fails the hook.
+The `okf-docs` Stop hook checks indexes for folders containing written files and OKF frontmatter
+for written Markdown concepts. It does not require a sidecar document for every source or asset file.
 
 ## Quick start
 
-For `src/api/client.ts` written in a task, the hook requires three documents:
+When creating `docs/api/client.md`, make that Markdown file an OKF concept and update the indexes
+for its folder and every parent folder up to the repository root:
 
 ```markdown
-<!-- src/api/client.ts.md -->
 ---
 type: Source File
-title: client.ts
-description: HTTP client that wraps the orders API with retries.
-resource: /src/api/client.ts
+title: Client API
+description: HTTP client API documentation.
+resource: /docs/api/client.md
 tags: [api]
 timestamp: 2026-11-29T00:00:00Z
 generated:
@@ -31,15 +31,16 @@ generated:
   at: 2026-11-29T12:00:00Z
 ---
 
-# Schema
-Exports `createClient(options)`, returning `get` and `post`.
+# Client API
+
+Describes the public HTTP client API.
 ```
 
 ```markdown
-<!-- src/api/index.md -->
+<!-- docs/api/index.md -->
 # api
 
-* [client.ts](client.ts.md) - HTTP client that wraps the orders API with retries.
+* [client.md](client.md) - HTTP client API documentation.
 ```
 
 The root `index.md` carries the bundle metadata:
@@ -58,8 +59,12 @@ description: What the repository covers and when to use it.
 
 ## Rules
 
-- Co-locate: each file `F` gets `F.md` beside it; each folder from `F`'s folder up to the root gets
-  `index.md`. A `*.md` file you create is itself a concept and carries its own frontmatter.
+- Do not create a documentation sidecar for every source, asset, or other non-Markdown file. Only
+  document a Markdown file when the task creates or edits it as a documentation concept; put that
+  documentation in the Markdown file itself with OKF frontmatter.
+- Add or update `index.md` in every folder containing a created file and each parent folder up to
+  the root. Indexes list Markdown concepts and subfolders, not source files that have no OKF page.
+- A Markdown concept you create is itself the document; do not create a second sidecar for it.
 - Every concept's frontmatter has a non-empty `type`. Add `title`, `description`, and `resource`
   (the repo-relative path with a leading `/`). `tags`, `timestamp` and `generated` are optional.
 - Folder `index.md` files have no frontmatter. They list each concept or subfolder as a bullet
@@ -70,7 +75,7 @@ description: What the repository covers and when to use it.
 
 | Mistake | Why it fails | Do instead |
 |---|---|---|
-| Writing `README.md` as the only doc | the hook looks for `F.md` and `index.md` | write `F.md` and the folder `index.md` |
+| Creating `source.ts.md` for every source file | non-Markdown files do not need OKF sidecars | document Markdown concepts in place and maintain folder indexes |
 | Frontmatter without `type` | a concept without `type` is skipped by OKF consumers | add `type: <kind>` (for example `Source File`) |
 | Listing only the root `index.md` | folders on the path are also checked | add `index.md` to each folder that holds a created file |
 | Putting `okf_version` in a non-root index | the root is the only place it is read | keep it to the root `index.md` |
@@ -79,8 +84,8 @@ description: What the repository covers and when to use it.
 
 | Question | If not | Action |
 |---|---|---|
-| Does every created file have `F.md` with `type`? | the hook denies the stop | write the missing document |
-| Does every folder on the path have an `index.md` listing its concepts? | the hook denies the stop | add the bullet list |
+| Does every created Markdown concept have OKF frontmatter with `type`? | the hook denies the stop | add frontmatter to that Markdown file |
+| Does every folder on the path have an `index.md` listing its Markdown concepts and subfolders? | the hook denies the stop | add or update the bullet list |
 | Is the root `index.md` present with `okf_version: "0.3"`? | the hook denies the stop | create it |
 
 ## Boundary

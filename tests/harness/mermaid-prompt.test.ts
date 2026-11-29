@@ -37,8 +37,8 @@ describe("mermaid-prompt", () => {
     },
   );
 
-  test.each([undefined, null, 42, {}, [], ""])("ignores non-string or empty prompt %p", (text) => {
-    expect(check(prompt(text))).toBeNull();
+  test("ignores non-string or empty prompts", () => {
+    for (const text of [undefined, null, 42, {}, [], ""]) expect(check(prompt(text))).toBeNull();
   });
 
   test("a non-UserPromptSubmit event returns null", () => {

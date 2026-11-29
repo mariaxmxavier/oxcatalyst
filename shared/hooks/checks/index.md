@@ -11,7 +11,7 @@ One check module per hook id; each exports check(event) and a PASS message.
 * [mermaid-validate.mjs](mermaid-validate.mjs.md) - Validate Mermaid diagrams written by a file edit and block on syntax errors.
 * [no-poll-loops.mjs](no-poll-loops.mjs.md) - Deny Bash commands that poll with a sleep loop or `watch -n`.
 * [npm-script-preference.mjs](npm-script-preference.mjs.md) - Deny package-runner calls (npx, bunx, pnpm dlx, ...) when package.json has a script for that binary.
-* [okf-docs.mjs](okf-docs.mjs.md) - Block the end of a task until every file it created has an OKF document (okf-docs skill).
+* [okf-docs.mjs](okf-docs.mjs.md) - Require OKF frontmatter on created Markdown concepts and indexes for folders containing written files.
 * [python-docstrings.mjs](python-docstrings.mjs.md) - Inspect edited Python files with Python's standard-library AST.
 * [python-format.mjs](python-format.mjs.md) - Format edited Python files using the installed Black executable.
 * [uv-preference.mjs](uv-preference.mjs.md) - Deny `pip install|uninstall` in a project managed by uv.

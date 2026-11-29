@@ -1,1 +1,1 @@
-{"input":{"prompt":""},"expect":"allow"}
+{"input":{"prompt":""},"expect":"allow","harnesses":["codex"]}

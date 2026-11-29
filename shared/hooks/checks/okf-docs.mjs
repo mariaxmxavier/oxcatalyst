@@ -1,9 +1,9 @@
 /**
- * Block the end of a task until every file it created has an OKF document (okf-docs skill).
+ * Block the end of a task until written Markdown concepts have OKF frontmatter and their folders are indexed.
  *
  * Event: Stop. Reads transcript_path (the Write tool calls of this session) and cwd.
- * Required for each created file F (repo-relative, co-located layout):
- *   - F.md beside it, with `type` in its frontmatter; a created *.md file carries that frontmatter itself
+ * Required for each created file F (repo-relative):
+ *   - if F is a Markdown concept, it carries `type` in its own frontmatter
  *   - index.md in every folder from F's folder up to the repository root; the root one also needs
  *     `okf_version` in its frontmatter
  * Returns { deny } listing what is missing, or null. stop_hook_active allows, so a second Stop
@@ -13,7 +13,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** systemMessage shown to the user when this check allows the call. */
-export const PASS = "okf-docs: every written file is documented";
+export const PASS = "okf-docs: written Markdown concepts have OKF frontmatter and folders are indexed";
 
 const MAX_TRANSCRIPT = 16 * 1024 * 1024;
 const IGNORED = new Set([".git", "node_modules"]);
@@ -75,10 +75,6 @@ export function missingDocs(cwd, paths) {
     if (name.endsWith(".md")) {
       const reason = documentProblem(join(cwd, rel), { needsType: true });
       if (reason) add(rel, reason);
-    } else {
-      const doc = `${rel}.md`;
-      const reason = documentProblem(join(cwd, doc), { needsType: true });
-      if (reason) add(doc, reason);
     }
     const parts = rel.split("/").slice(0, -1);
     for (let i = parts.length; i >= 0; i--) folders.add(parts.slice(0, i).join("/"));
@@ -107,8 +103,9 @@ export function check(event) {
   return {
     deny:
       `${MESSAGE}\n${list}\n` +
-      "Each *.md concept needs frontmatter with `type`, `title`, `description` and `resource`; each " +
-      "folder index.md lists its concepts as bullets; the root index.md carries `okf_version: \"0.3\"`.",
+      "Each created Markdown concept needs frontmatter with `type`, `title`, `description` and `resource`; " +
+      "non-Markdown files need no sidecar; each folder index.md lists its Markdown concepts as bullets; " +
+      "the root index.md carries `okf_version: \"0.3\"`.",
     message: `okf-docs: ${missing.length} OKF document(s) missing`,
   };
 }

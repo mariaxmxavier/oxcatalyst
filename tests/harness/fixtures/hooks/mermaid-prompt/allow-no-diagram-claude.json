@@ -1,0 +1,1 @@
+{"input":{"prompt":"rename the variable foo to bar","source":"user"},"expect":"allow","harnesses":["claude"]}
