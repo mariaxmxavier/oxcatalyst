@@ -1,5 +1,5 @@
 {
-  "description": "Dotfiles-managed Codex SessionStart hook.",
+  "description": "Dotfiles-managed Codex hooks. Rendered from ai/shared/hooks/inventory.yaml by `bun run render:codex-hooks`; do not edit.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,10 +7,56 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','session-start.mjs')],{stdio:'inherit'})\" || true",
-            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\session-start.mjs\") else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\session-start.mjs\") & if errorlevel 1 exit /b 0",
-            "statusMessage": "Loading workstation guidance",
-            "timeout": 3
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'harness-session-start'],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" harness-session-start) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" harness-session-start) & if errorlevel 1 exit /b 0",
+            "timeout": 3,
+            "statusMessage": "Loading workstation guidance"
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'compact-restore'],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" compact-restore) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" compact-restore) & if errorlevel 1 exit /b 0",
+            "timeout": 5,
+            "statusMessage": "Restoring compaction snapshot"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'python-format'],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" python-format) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" python-format) & if errorlevel 1 exit /b 0",
+            "timeout": 20,
+            "statusMessage": "Formatting Python with Black"
+          },
+          {
+            "type": "command",
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'python-docstrings'],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" python-docstrings) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" python-docstrings) & if errorlevel 1 exit /b 0",
+            "timeout": 10,
+            "statusMessage": "Checking Python docstrings"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'compact-snapshot'],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" compact-snapshot) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" compact-snapshot) & if errorlevel 1 exit /b 0",
+            "timeout": 10,
+            "statusMessage": "Saving compaction snapshot"
           }
         ]
       }

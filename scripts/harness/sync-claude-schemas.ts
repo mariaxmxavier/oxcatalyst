@@ -7,6 +7,7 @@
  *
  * Outputs in ai/harnesses/claude/schemas/:
  *   claude-code-settings.schema.json  settings schema published at json.schemastore.org
+ *   claude-code-keybindings.schema.json  keybindings.json schema published at json.schemastore.org
  *   claude-code-hooks.schema.json     hook input/output contract per event, generated from the
  *                                     hook types of @anthropic-ai/claude-agent-sdk whose
  *                                     package.json declares the same claudeCodeVersion
@@ -22,6 +23,9 @@ const REGISTRY = "https://registry.npmjs.org";
 const CLI_PACKAGE = "@anthropic-ai/claude-code";
 const SDK_PACKAGE = "@anthropic-ai/claude-agent-sdk";
 const SETTINGS_SCHEMA_URL = "https://json.schemastore.org/claude-code-settings.json";
+const KEYBINDINGS_SCHEMA_URL = "https://json.schemastore.org/claude-code-keybindings.json";
+// schemastore files are unversioned, so --check only warns when they change upstream.
+const UNVERSIONED = new Set(["claude-code-settings.schema.json", "claude-code-keybindings.schema.json"]);
 const README = join(CLAUDE_DIR, "README.md");
 const MARKER = /(<!-- claude-code-version -->)[^<]*(<!-- \/claude-code-version -->)/;
 
@@ -188,15 +192,21 @@ async function build(claudeCode: string) {
   if (typeof settings !== "object" || !settings?.properties?.hooks) {
     throw new Error(`${SETTINGS_SCHEMA_URL} does not look like the settings schema`);
   }
+  const keybindings = await (await fetchOk(KEYBINDINGS_SCHEMA_URL)).json();
+  if (typeof keybindings !== "object" || !keybindings?.properties?.bindings) {
+    throw new Error(`${KEYBINDINGS_SCHEMA_URL} does not look like the keybindings schema`);
+  }
   const source = {
     claudeCode,
     agentSdk: sdk.version,
     agentSdkTarball: sdk.tarball,
     settingsSchema: SETTINGS_SCHEMA_URL,
+    keybindingsSchema: KEYBINDINGS_SCHEMA_URL,
   };
   return {
     "claude-code-hooks.schema.json": formatJson(hooks),
     "claude-code-settings.schema.json": formatJson(settings),
+    "claude-code-keybindings.schema.json": formatJson(keybindings),
     "source.json": formatJson(source),
   };
 }
@@ -216,7 +226,7 @@ if (check) {
     const path = join(CLAUDE_SCHEMAS, name);
     const current = existsSync(path) ? readFileSync(path, "utf8").replace(/\r\n/g, "\n") : "";
     if (current === content) continue;
-    if (name === "claude-code-settings.schema.json") {
+    if (UNVERSIONED.has(name)) {
       console.warn(`warning: ${name} changed upstream (schemastore is unversioned); run sync to refresh`);
       continue;
     }

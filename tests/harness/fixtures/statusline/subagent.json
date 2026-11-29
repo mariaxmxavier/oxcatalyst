@@ -1,0 +1,47 @@
+{
+  "description": "--subagent: one JSON line per task; a running named agent, a finished built-in agent, and a task without an id",
+  "args": ["--subagent"],
+  "cwd": "plain",
+  "input": {
+    "session_id": "parent-session",
+    "transcript_path": "/tmp/transcript.jsonl",
+    "cwd": "{{cwd}}",
+    "permission_mode": "default",
+    "columns": 120,
+    "tasks": [
+      {
+        "id": "task-a1",
+        "name": "reviewer",
+        "type": "local_agent",
+        "agentType": "code-reviewer",
+        "status": "running",
+        "description": "Review the diff",
+        "label": "Reading files",
+        "startTime": 1764399867000,
+        "model": "claude-sonnet",
+        "contextWindowSize": 200000,
+        "tokenCount": 30000,
+        "tokenSamples": [12000, 21000, 30000],
+        "cwd": "{{cwd}}"
+      },
+      {
+        "id": "task-b2",
+        "type": "local_agent",
+        "agentType": "Explore",
+        "status": "completed",
+        "description": "Find the config loader",
+        "startTime": 1764399955000,
+        "tokenCount": 0,
+        "tokenSamples": [],
+        "cwd": "{{cwd}}"
+      },
+      { "type": "local_agent", "agentType": "orphan", "status": "running" }
+    ]
+  },
+  "expect": {
+    "rows": [
+      { "id": "task-a1", "content": "reviewer (code-reviewer) · sonnet-4-5 · ctx 85% · 2m · Reading files" },
+      { "id": "task-b2", "content": "Explore · 45s · done · Find the config loader" }
+    ]
+  }
+}

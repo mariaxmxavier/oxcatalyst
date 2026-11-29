@@ -6,6 +6,13 @@ name = "config.toml"
 source = "ai/harnesses/codex/config.toml"
 mode = "copy"
 
+# Global instructions: Codex reads $CODEX_HOME/AGENTS.override.md, else $CODEX_HOME/AGENTS.md
+# (codex-rs/codex-home/src/instructions/mod.rs). Same shared manual Claude links to ~/.claude/AGENTS.md.
+[[entries]]
+name = "AGENTS.md"
+source = "ai/shared/instructions/AGENTS.md"
+mode = "link"
+
 [[entries]]
 name = "hooks.json"
 source = "ai/harnesses/codex/hooks.json"

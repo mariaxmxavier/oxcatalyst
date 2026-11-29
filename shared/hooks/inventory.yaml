@@ -2,12 +2,16 @@
 #
 # id         file name of the check under checks/ (checks/<id>.mjs, exports check(event))
 # event      hook event name, as the harness documents it
-# matcher    tool or source matcher, per harness (omit a harness to skip it there)
+# matcher    tool or source matcher per harness: { claude: ..., codex: ... }. Omit a harness to
+#            skip it there; "" matches everything (use "" for events that take no matcher)
 # timeout    seconds
 # status     status line shown while the hook runs
 #
 # A check returns null to allow, { deny, message } to block, or { context } to add model context.
 # Harness adapters translate that result into each harness's output format and fail open on errors.
+#
+# Renders: `bun run render:claude-settings` (settings.json "hooks") and `bun run render:codex-hooks`
+# (codex/hooks.json). Scaffold an entry with `bun run new hook <id> ...` (harness-authoring skill).
 hooks:
   - id: uv-preference
     description: Deny pip install/uninstall in a project that has a uv.lock.
@@ -29,3 +33,52 @@ hooks:
     matcher: { claude: Bash }
     timeout: 10
     status: Checking for sleep loops
+
+  - id: harness-session-start
+    description: Remind a new Codex session that dotfiles manage the agent configuration.
+    event: SessionStart
+    matcher: { codex: startup|resume }
+    timeout: 3
+    status: Loading workstation guidance
+
+  - id: okf-docs
+    description: Block the end of a task until every file it wrote has an OKF document (okf-docs skill).
+    event: Stop
+    matcher: { claude: "" }
+    timeout: 20
+    status: Checking OKF documentation
+
+  - id: python-format
+    description: Run Black on Python files a file-edit tool just wrote inside the working directory.
+    event: PostToolUse
+    matcher: { claude: Write|Edit, codex: apply_patch }
+    timeout: 20
+    status: Formatting Python with Black
+
+  - id: python-docstrings
+    description: Report missing or incomplete Google-style docstrings in Python files a file-edit tool just wrote.
+    event: PostToolUse
+    matcher: { claude: Write|Edit, codex: apply_patch }
+    timeout: 10
+    status: Checking Python docstrings
+
+  - id: desktop-notify
+    description: Show an OS desktop notification when Claude Code needs input or finishes.
+    event: Notification
+    matcher: { claude: permission_prompt|idle_prompt|agent_needs_input|agent_completed }
+    timeout: 5
+    status: Sending desktop notification
+
+  - id: compact-restore
+    description: Restore the pre-compaction snapshot as model context after compaction.
+    event: SessionStart
+    matcher: { claude: compact, codex: compact }
+    timeout: 5
+    status: Restoring compaction snapshot
+
+  - id: compact-snapshot
+    description: "Save the session's git state to a snapshot file before context compaction."
+    event: PreCompact
+    matcher: { claude: "", codex: "" }
+    timeout: 10
+    status: Saving compaction snapshot

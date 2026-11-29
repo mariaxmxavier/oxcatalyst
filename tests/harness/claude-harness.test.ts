@@ -1,15 +1,24 @@
+/**
+ * Conformance tests for the Claude Code harness: settings.json against the vendored schema and the
+ * shared renders (hooks, permissions), every hook through run.mjs with its fixtures, and the
+ * shared skill and agent catalog.
+ */
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import Ajv from "ajv";
+import { buildEvent, cleanup, fixturesFor, runHook, tempDir, writeFiles } from "./hook-fixtures.ts";
 import {
+  boundTo,
   CLAUDE_DIR,
   CLAUDE_SCHEMAS,
   CLAUDE_SETTINGS,
   ROOT,
   readInventory,
   readJson,
+  readPermissions,
+  renderClaudePermissions,
   renderClaudeSettings,
 } from "../../scripts/harness/lib.ts";
 
@@ -18,7 +27,7 @@ const hooksSchema = readJson(join(CLAUDE_SCHEMAS, "claude-code-hooks.schema.json
 ajv.addSchema(hooksSchema, "hooks");
 const settings = readJson(CLAUDE_SETTINGS);
 const inventory = readInventory();
-const FIXTURES = join(ROOT, "tests/ai/fixtures/hooks");
+const permissions = readPermissions();
 
 function validator(ref: string) {
   const validate = ajv.getSchema(`hooks#/$defs/${ref}`);
@@ -40,7 +49,41 @@ describe("settings.json", () => {
   });
 
   test("hooks block matches the inventory render", () => {
-    expect(settings).toEqual(renderClaudeSettings(settings, inventory));
+    expect(settings.hooks).toEqual(renderClaudeSettings(settings, inventory, permissions).hooks);
+  });
+
+  test("permissions block matches the policy render", () => {
+    expect(settings.permissions).toEqual(renderClaudePermissions(permissions));
+  });
+
+  test("render keeps every other key as written", () => {
+    expect(settings).toEqual(renderClaudeSettings(settings, inventory, permissions));
+  });
+});
+
+describe("permissions render", () => {
+  test("binds only rules with a claude rule, grouped by decision", () => {
+    const rendered = renderClaudePermissions({
+      defaultMode: { claude: "auto", codex: "on-request" },
+      rules: [
+        { id: "a", decision: "allow", description: "", rule: { claude: "Bash(a:*)" } },
+        { id: "b", decision: "deny", description: "", rule: { claude: "Read(./b)" } },
+        { id: "c", decision: "allow", description: "", rule: { codex: "c" } },
+        { id: "d", decision: "allow", description: "", rule: {} },
+      ],
+    });
+    expect(rendered).toEqual({ defaultMode: "auto", allow: ["Bash(a:*)"], deny: ["Read(./b)"] });
+  });
+
+  test("rejects a duplicate claude rule", () => {
+    const rule = { decision: "allow" as const, description: "", rule: { claude: "Read(**)" } };
+    expect(() => renderClaudePermissions({ rules: [{ id: "a", ...rule }, { id: "b", ...rule }] })).toThrow(
+      "duplicate claude allow rule",
+    );
+  });
+
+  test("every policy rule has a description", () => {
+    for (const rule of permissions.rules) expect(rule.description.length).toBeGreaterThan(10);
   });
 });
 
@@ -53,42 +96,30 @@ describe("hooks", () => {
     for (const group of groups) for (const hook of group.hooks) registered.set(hook.command, event);
   }
 
-  for (const intent of inventory) {
+  for (const intent of boundTo(inventory, "claude")) {
     const command = [...registered.keys()].find((c) => c.endsWith(` ${intent.id}`));
+    const fixtures = fixturesFor(intent.id).filter(({ fixture }) => fixture.harnesses?.includes("claude") ?? true);
 
     test(`${intent.id} is registered and has fixtures`, () => {
       expect(command).toBeDefined();
-      expect(readdirSync(join(FIXTURES, intent.id)).length).toBeGreaterThan(0);
+      expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
     });
 
-    for (const file of readdirSync(join(FIXTURES, intent.id))) {
-      test(`${intent.id}: ${basename(file, ".json")}`, () => {
-        const fixture = readJson(join(FIXTURES, intent.id, file));
-        const cwd = mkdtempSync(join(tmpdir(), "claude-hook-cwd-"));
+    for (const { name, fixture } of fixtures) {
+      test(`${intent.id}: ${name}`, () => {
+        const cwd = tempDir("claude-hook-cwd-");
         try {
-          for (const [name, content] of Object.entries(fixture.files as Record<string, string>)) {
-            writeFileSync(join(cwd, name), content);
-          }
-          const input = {
-            session_id: "00000000-0000-0000-0000-000000000000",
-            transcript_path: join(cwd, "transcript.jsonl"),
-            cwd,
-            permission_mode: "default",
-            hook_event_name: intent.event,
-            tool_name: "Bash",
-            tool_input: { command: fixture.command },
-            tool_use_id: "toolu_test",
-          };
+          writeFiles(cwd, fixture.files);
           const validateInput = validator(`${intent.event}Input`);
+          const input = buildEvent(intent.event, fixture, cwd, (validateInput.schema as any).properties ?? {});
           expect(validateInput(input) ? [] : validateInput.errors).toEqual([]);
 
-          const result = Bun.spawnSync(["bash", "-c", command!], {
-            cwd,
-            env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
-            stdin: new TextEncoder().encode(JSON.stringify(input)),
-          });
-          const stdout = result.stdout.toString().trim();
-          expect(result.stderr.toString()).toBe("");
+          const result = runHook(
+            { command: command! },
+            { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: configDir }, stdin: JSON.stringify(input) },
+          );
+          const stdout = result.stdout;
+          expect(result.stderr).toBe("");
           expect(result.exitCode).toBe(0);
 
           if (fixture.expect === "allow") {
@@ -98,10 +129,17 @@ describe("hooks", () => {
           const output = JSON.parse(stdout);
           const validateOutput = validator(`${intent.event}Output`);
           expect(validateOutput(output) ? [] : validateOutput.errors).toEqual([]);
-          expect(output.hookSpecificOutput.permissionDecision).toBe("deny");
-          expect(output.hookSpecificOutput.permissionDecisionReason.length).toBeGreaterThan(0);
+          if (fixture.expect === "context") {
+            expect(output.hookSpecificOutput.additionalContext.trim().length).toBeGreaterThan(0);
+          } else if (intent.event === "PreToolUse") {
+            expect(output.hookSpecificOutput.permissionDecision).toBe("deny");
+            expect(output.hookSpecificOutput.permissionDecisionReason.length).toBeGreaterThan(0);
+          } else {
+            expect(output.decision).toBe("block");
+            expect(output.reason.length).toBeGreaterThan(0);
+          }
         } finally {
-          rmSync(cwd, { recursive: true, force: true });
+          cleanup(cwd);
         }
       });
     }

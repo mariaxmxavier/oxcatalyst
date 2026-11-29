@@ -1,0 +1,1 @@
+{ "files": { "src/app.ts": "export const a = 1;\n", "transcript.jsonl": "{\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Write\",\"input\":{\"file_path\":\"src/app.ts\"}}]}}\n" }, "input": { "stop_hook_active": true }, "expect": "allow" }

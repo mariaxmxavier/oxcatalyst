@@ -12,10 +12,27 @@ and the hook contract, and rewrites this version.
 | Source | Installed as | Mode |
 |---|---|---|
 | `ai/harnesses/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | link |
+| `ai/shared/instructions/AGENTS.md` | `~/.claude/AGENTS.md` | link |
 | `ai/harnesses/claude/settings.json` | `~/.claude/settings.json` | copy, regenerated |
 | `ai/harnesses/claude/hooks/` | `~/.claude/hooks/` | link |
+| `ai/harnesses/claude/statusline/` | `~/.claude/statusline/` | link |
+| `ai/harnesses/claude/keybindings.json` | `~/.claude/keybindings.json` | copy, regenerated |
 | `ai/shared/skills/` | `~/.claude/skills/` | link |
 | `ai/shared/agents/` | `~/.claude/agents/` | link |
+| `ai/harnesses/claude/workflows/` | `~/.claude/workflows/` | link |
+
+**Adding an item.** Skills, commands, agents, hooks and workflows are scaffolded with
+`bun run new <kind> <name> --description "..."`, which follows the
+[`harness-authoring`](../../shared/skills/harness-authoring/SKILL.md) skill. Commands are skills
+with `disable-model-invocation: true`; this harness has no `commands/` folder.
+
+**How instructions load.** [`CLAUDE.md`](CLAUDE.md) imports the shared manual with
+`@~/.claude/AGENTS.md`, so every session gets it once, in any project. The built-in AGENTS.md plugin
+(`instructionFiles` under *Settings*) is not used for this: it reads only `AGENTS.md` and
+`.claude/AGENTS.md` in the working directory and the directories above it, so it misses projects
+outside `$HOME`. Where both would apply, Claude Code skips an `AGENTS.md` it already loaded through
+an import ([memory docs](https://code.claude.com/docs/en/memory#agents-md)). User-scope imports load
+without the external-import dialog.
 
 ## Commands
 
@@ -28,15 +45,104 @@ and the hook contract, and rewrites this version.
 
 Add `--dry-run` to `apply` or `clean` to print the plan without changing anything.
 
-`settings.json` is a copy because Claude Code writes to it (for example `/config` and "always
-allow"). Those writes show up as `drifted` and are replaced on the next `apply` or `clean`, after the
-old copy is backed up. To keep a change, put it in this folder's `settings.json`.
+`settings.json` and `keybindings.json` are copies because Claude Code writes to them (for example
+`/config`, `/model` and "always allow"). Those writes show up as `drifted` and are replaced on the
+next `apply` or `clean`, after the old copy is backed up. To keep a change, put it in this folder's
+file.
 
 `foreign` files are untracked files inside a linked source, such as a skill created through
 `~/.claude/skills`. They are reported, not moved, because they live in this checkout. Commit or delete
 them.
 
-## Hooks
+## Settings
+
+JSON holds no comments, so every key of [`settings.json`](settings.json) is documented here. Keys
+marked *rendered* are generated; change their source, then run `bun run render:claude-settings`.
+Reference: [All settings](https://code.claude.com/docs/en/settings-reference).
+
+### Display
+
+| Subcategory | Key | Value | Effect |
+|---|---|---|---|
+| Renderer | `tui` | `"fullscreen"` | Flicker-free alt-screen renderer with virtualized scrollback |
+| Theme | `theme` | `"dark-ansi"` | Dark theme limited to the terminal's 16 ANSI colors, so the terminal palette applies |
+| Transcript | `viewMode` | `"verbose"` | Start in the verbose transcript (expanded tool details). When set, it overrides the sticky `/focus` choice; Ctrl+O / Ctrl+F toggle the transcript view |
+| Transcript | `verbose` | `true` | Full tool output instead of truncated summaries; consistent with `viewMode: "verbose"` |
+| Transcript | `showThinkingSummaries` | `true` | Show thinking summaries in the transcript (`Ctrl+O`) |
+| Status line | `statusLine` | `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline/statusline.mjs"`, `padding: 0` | Main session status line, from the linked `statusline/` folder |
+| Status line | `subagentStatusLine` | same command plus `--subagent` | Status line for subagent sessions. The schema allows only `type` and `command` here |
+
+### Session
+
+| Subcategory | Key | Value | Effect |
+|---|---|---|---|
+| Model | `model` | `"opus"` | Default model alias for new sessions |
+| Model | `modelSettings` | `claude-opus-5-5`: effort `high`; `claude-sonnet-5-5`: effort `low` | Saved effort per model. Copied from what `/model` wrote; not in the vendored schema yet, but documented and accepted |
+| Context | `autoCompactEnabled` | `true` | Compact the conversation automatically near the context limit |
+| Context | `skillListingBudgetFraction` | `0.06` | Reserve 6% of the context window (default 1%) for the skill listing, so skill descriptions are not cut |
+| Instructions | `pluginConfigs["cc-plugin-agents-md@builtin"].options.instructionFiles` | `"claude-md-and-agents-md"` | **Project instructions** of the built-in AGENTS.md plugin: read both a repository's `CLAUDE.md` and its `AGENTS.md` (shared with Codex). `"claude-md-or-agents-md"` reads AGENTS.md only when there is no CLAUDE.md. Read only from user or managed settings |
+| Environment | `env.CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` | `"1"` | Enables function hooks. Not in the env-vars reference at 2.1.326 |
+
+### Permissions (*rendered*)
+
+Rendered from [`ai/shared/policies/permissions.yaml`](../../shared/policies/permissions.yaml), which
+explains each rule. A rule renders for Claude when it has a `claude:` binding; Codex bindings go
+under `codex:` later. Deny beats allow.
+
+| Subcategory | Rules |
+|---|---|
+| Mode | `defaultMode: "auto"`: a classifier approves or prompts for each call |
+| Allow | `Bash(pnpm:*)`, `Bash(bun:*)`, `Bash(cargo:*)`, `Bash(mise:*)`, `Bash(find:*)`, `Bash(printf:*)`, `Bash(gh:*)`, `Read(**)` |
+| Deny | `Read(./.env)`, `Read(./.env.*)` |
+| Parked | `SendMessage`: the vendored schema rejects it as a rule and the tool needs no permission |
+
+### Git
+
+| Subcategory | Key | Value | Effect |
+|---|---|---|---|
+| Attribution | `attribution.commit` | `Co-Authored-By: Claude <noreply@anthropic.com>` | Trailer added to commits Claude writes |
+| Attribution | `attribution.pr` | `🤖 Generated with [Claude Code](https://claude.com/claude-code)` | Line added to pull request descriptions |
+
+Change the trailer here. An empty string hides that part; `"attribution": false` hides both and the
+session link. A `CLAUDE.md` or memory rule about attribution takes precedence over these lines.
+
+### Paths
+
+| Key | Value | Effect |
+|---|---|---|
+| `plansDirectory` | `"./docs/plans"` | Plan mode writes plans to `docs/plans/` in the project root, instead of `~/.claude/plans` |
+
+`plansDirectory` is one fixed path, relative to the project root, with no variables. Claude Code
+falls back to `~/.claude/plans` when it resolves outside the project. Category folders
+(`docs/plans/<category>/`) are a convention: move a plan there once you know where it belongs.
+
+### Notifications
+
+| Key | Value | Effect |
+|---|---|---|
+| `remoteControlAtStartup` | `true` | Connect Remote Control at the start of every interactive session |
+| `inputNeededNotifEnabled` | `true` | Push to your phone when a prompt or question waits for you (needs Remote Control) |
+| `agentPushNotifEnabled` | `true` | Let Claude push to your phone, for example when a long task ends (needs Remote Control) |
+| `preferredNotifChannel` | `"auto"` | Desktop notification in iTerm2, Ghostty and Kitty; nothing in other terminals. `"terminal_bell"` rings in any terminal |
+
+### Plugins
+
+| Key | Value | Effect |
+|---|---|---|
+| `enabledPlugins` | `{}` | No plugins enabled by the harness. The key stays so the harness owns it |
+
+To enable a plugin, add `"<plugin>@<marketplace>": true` to `enabledPlugins` here. A marketplace
+Claude Code does not know yet also needs an `extraKnownMarketplaces` entry. A plugin enabled through
+`/plugin` is written to the copy, shows as `drifted`, and is reset on the next `apply`.
+
+### Files beside settings.json
+
+| Entry | Mode | Purpose |
+|---|---|---|
+| `statusline/` | link | Script behind `statusLine` and `subagentStatusLine` (`statusline.mjs`; `--subagent` selects the subagent layout) |
+| `keybindings.json` | copy | [Keyboard shortcuts](https://code.claude.com/docs/en/keybindings). A copy because `/keybindings` writes it |
+
+## Hooks *(rendered)*
 
 Hook intent lives in [`ai/shared/hooks/inventory.yaml`](../../shared/hooks/inventory.yaml), and the
 check logic in `ai/shared/hooks/checks/<id>.mjs`. `bun run render:claude-settings` writes the `hooks`
@@ -52,10 +158,25 @@ check, and prints Claude's response. When the check allows, nothing is printed. 
 | `uv-preference` | PreToolUse | Bash | `pip install`/`uninstall` under a `uv.lock` |
 | `npm-script-preference` | PreToolUse | Bash | `npx`, `bunx`, `pnpm dlx` and similar when a package.json script covers the binary |
 | `no-poll-loops` | PreToolUse | Bash | `sleep` inside loops and `watch -n` |
+| `okf-docs` | Stop | any | Ends the task only when each file it wrote has an OKF document (`okf-docs` skill) |
+
+## Workflows
+
+Saved [dynamic workflows](https://code.claude.com/docs/en/workflows) live in
+[`workflows/`](workflows), one `<name>.js` per workflow, run as `/<name>`. They are Claude-only:
+Codex has no workflow runtime. Scaffold one with `bun run new workflow <name> --description "..."`;
+the script rules are in the skill's
+[`references/workflows.md`](../../shared/skills/harness-authoring/references/workflows.md).
+
+| Workflow | Does |
+|---|---|
+| *(none yet)* | |
 
 ## Checks
 
-`bun run check` renders the settings in check mode and runs `tests/ai`. The tests validate
-`settings.json` against the vendored settings schema. They also run every hook through `run.mjs`
-with the fixtures in `tests/ai/fixtures/hooks/`, and validate each input and output against the
-vendored hook contract.
+`bun run check` renders the settings, the Codex hooks and the Codex agents in check mode, then runs
+`tests/ai`. The tests validate `settings.json` against the vendored settings schema and check that
+`hooks` and `permissions` equal their renders. They also run every Claude-bound hook through
+`run.mjs` in Git Bash (as Claude Code does on Windows) with the fixtures in
+`tests/ai/fixtures/hooks/`, and validate each input and output against the vendored hook contract.
+`tests/ai/authoring.test.ts` fails while a scaffolded `TODO(new)` remains and checks workflow shape.

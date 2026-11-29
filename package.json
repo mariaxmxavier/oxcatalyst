@@ -11,8 +11,12 @@
     "check:codex-agents": "bun scripts/harness/render-codex-agents.ts --check",
     "sync:codex-hook-schemas": "bun scripts/harness/sync-codex-hook-schemas.ts",
     "check:codex-hook-schemas": "bun scripts/harness/sync-codex-hook-schemas.ts --check",
+    "render:codex-hooks": "bun scripts/harness/render-codex-hooks.ts",
+    "check:codex-hooks": "bun scripts/harness/render-codex-hooks.ts --check",
+    "render": "bun run render:claude-settings && bun run render:codex-hooks && bun run render:codex-agents",
+    "new": "bun scripts/harness/new.ts",
     "test": "bun test tests/ai",
-    "check": "bun run check:claude-settings && bun run test"
+    "check": "bun run check:claude-settings && bun run check:codex-hooks && bun run check:codex-agents && bun run test"
   },
   "devDependencies": {
     "ajv": "8.20.0",

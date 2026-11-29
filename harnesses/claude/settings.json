@@ -1,6 +1,67 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "tui": "fullscreen",
+  "theme": "dark-ansi",
+  "viewMode": "verbose",
+  "verbose": true,
+  "showThinkingSummaries": true,
+  "model": "opus",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "low"
+    },
+    "claude-sonnet-5-5": {
+      "effortLevel": "low"
+    }
+  },
+  "autoCompactEnabled": true,
+  "pluginConfigs": {
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-and-agents-md"
+      }
+    }
+  },
+  "skillListingBudgetFraction": 0.06,
+  "plansDirectory": "./docs/plans",
+  "attribution": {
+    "commit": "Co-Authored-By: Claude <noreply@anthropic.com>",
+    "pr": "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+  },
+  "env": {
+    "CLAUDE_CODE_ENABLE_FUNCTION_HOOKS": "1"
+  },
+  "remoteControlAtStartup": true,
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true,
+  "preferredNotifChannel": "auto",
+  "enabledPlugins": {},
+  "statusLine": {
+    "type": "command",
+    "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline/statusline.mjs\"",
+    "padding": 0
+  },
+  "subagentStatusLine": {
+    "type": "command",
+    "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline/statusline.mjs\" --subagent"
+  },
+  "permissions": {
+    "defaultMode": "auto",
+    "allow": [
+      "Bash(pnpm:*)",
+      "Bash(bun:*)",
+      "Bash(cargo:*)",
+      "Bash(mise:*)",
+      "Bash(find:*)",
+      "Bash(printf:*)",
+      "Bash(gh:*)",
+      "Read(**)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -23,6 +84,75 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" no-poll-loops",
             "timeout": 10,
             "statusMessage": "Checking for sleep loops"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" okf-docs",
+            "timeout": 20,
+            "statusMessage": "Checking OKF documentation"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" python-format",
+            "timeout": 20,
+            "statusMessage": "Formatting Python with Black"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" python-docstrings",
+            "timeout": 10,
+            "statusMessage": "Checking Python docstrings"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|idle_prompt|agent_needs_input|agent_completed",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" desktop-notify",
+            "timeout": 5,
+            "statusMessage": "Sending desktop notification"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" compact-restore",
+            "timeout": 5,
+            "statusMessage": "Restoring compaction snapshot"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" compact-snapshot",
+            "timeout": 10,
+            "statusMessage": "Saving compaction snapshot"
           }
         ]
       }

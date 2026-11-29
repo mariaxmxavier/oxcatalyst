@@ -1,0 +1,16 @@
+{
+  "description": "API-key session: no rate_limits object, no workspace.repo (slug comes from the origin URL)",
+  "args": [],
+  "cwd": "repo",
+  "input": {
+    "cwd": "{{cwd}}",
+    "session_id": "api-key-session",
+    "model": { "id": "claude-sonnet-4-5", "display_name": "Sonnet 4.5" },
+    "workspace": { "current_dir": "{{cwd}}", "project_dir": "{{cwd}}", "added_dirs": [] },
+    "cost": { "total_cost_usd": 1.5, "total_duration_ms": 3725000 },
+    "context_window": { "context_window_size": 200000, "used_percentage": 9, "remaining_percentage": 91 }
+  },
+  "expect": {
+    "lines": ["acme/widgets | widgets | main | +2 -1 | Sonnet 4.5 | ctx 91% | $1.50 | 1h2m | api-key-session"]
+  }
+}

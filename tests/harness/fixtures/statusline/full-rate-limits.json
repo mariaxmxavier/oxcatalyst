@@ -1,0 +1,43 @@
+{
+  "description": "Subscriber session in a git repo: every segment present, usage windows healthy",
+  "args": [],
+  "cwd": "repo",
+  "input": {
+    "cwd": "{{cwd}}",
+    "session_id": "3f2a9c1e-0000-4000-8000-000000000001",
+    "transcript_path": "/tmp/transcript.jsonl",
+    "model": { "id": "claude-opus-4-5", "display_name": "Opus 4.5 (1M context)" },
+    "workspace": {
+      "current_dir": "{{cwd}}",
+      "project_dir": "{{cwd}}",
+      "added_dirs": [],
+      "repo": { "host": "github.com", "owner": "acme", "name": "widgets" }
+    },
+    "version": "2.1.332",
+    "cost": {
+      "total_cost_usd": 0.4213,
+      "total_duration_ms": 720000,
+      "total_api_duration_ms": 2300,
+      "total_lines_added": 156,
+      "total_lines_removed": 23
+    },
+    "context_window": {
+      "total_input_tokens": 56000,
+      "total_output_tokens": 1200,
+      "context_window_size": 200000,
+      "used_percentage": 28,
+      "remaining_percentage": 72,
+      "current_usage": null
+    },
+    "rate_limits": {
+      "five_hour": { "used_percentage": 38, "resets_at": 1764404320 },
+      "seven_day": { "used_percentage": 12, "resets_at": 1764659200 }
+    }
+  },
+  "expect": {
+    "lines": [
+      "acme/widgets | widgets | main | +2 -1 | Opus 4.5 | ctx 72% | 5h 62% ↺1h12m · 7d 88% ↺3d | $0.42 | 12m | 3f2a9c1e-0000-4000-8000-000000000001"
+    ],
+    "ansi": ["\u001b[32mctx 72%", "\u001b[32m5h 62%", "\u001b[32m7d 88%", "\u001b[36mOpus 4.5"]
+  }
+}

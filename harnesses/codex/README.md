@@ -15,6 +15,7 @@ compared offline with `bun run check:codex-hook-schemas`.
 | Source | Installed as | Mode |
 |---|---|---|
 | `ai/harnesses/codex/config.toml` | `$CODEX_HOME/config.toml` | regenerated copy |
+| `ai/shared/instructions/AGENTS.md` | `$CODEX_HOME/AGENTS.md` (global instructions) | file link |
 | `ai/harnesses/codex/hooks.json` | `$CODEX_HOME/hooks.json` | regenerated copy |
 | `ai/shared/hooks/` | `$CODEX_HOME/hooks/` | directory link |
 | `ai/harnesses/codex/hooks/` | `$CODEX_HOME/hook-adapters/dotfiles/` | directory link |
@@ -22,18 +23,40 @@ compared offline with `bun run check:codex-hook-schemas`.
 | each `ai/shared/skills/<name>/` | `$HOME/.agents/skills/<name>/` | child directory link |
 
 `config.toml` and `hooks.json` are copies so Codex runtime state stays outside the checkout. If either
-copy is edited, `dot codex apply` backs up the drifted file and restores the committed version. The
-agent TOML is generated from [`ai/shared/agents/repo-reviewer.md`](../../shared/agents/repo-reviewer.md):
-run `bun run render:codex-agents` after changing its portable name, description, or instructions;
-`bun run check:codex-agents` reports stale generated files.
+copy is edited, `dot codex apply` backs up the drifted file and restores the committed version.
 
-## Hooks
+Agents: each `ai/harnesses/codex/agents/<name>.toml` is generated from the portable name, description
+and instructions of [`ai/shared/agents/<name>.md`](../../shared/agents/) by
+`bun run render:codex-agents`; `bun run check:codex-agents` reports stale generated files. An agent
+opts out of a harness with frontmatter `metadata: { harnesses: [claude] }` (no field: every harness),
+and gets no Codex TOML. `repo-reviewer` is Claude-only: its read-only limit is a Claude tool list, and
+a Codex custom agent has no tool allowlist or per-agent read-only sandbox
+([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). So the folder may
+hold only its README.
 
-[`hooks.json`](hooks.json) registers a small SessionStart hook. The Codex adapter reads the event,
-calls shared logic in `ai/shared/hooks/checks/harness-session-start.mjs`, and emits the
-`SessionStart` response shape. It writes no files and makes no network requests. Errors and malformed
-input are reported to stderr; the hook exits successfully without blocking the session. Review and
-trust the registration in Codex's `/hooks` view.
+## Hooks *(rendered)*
+
+[`hooks.json`](hooks.json) is rendered from the `codex:` matchers in
+[`ai/shared/hooks/inventory.yaml`](../../shared/hooks/inventory.yaml) by `bun run render:codex-hooks`;
+`bun run check:codex-hooks` fails when it is stale. Do not edit it by hand.
+
+Every entry runs [`hooks/run.mjs`](hooks/run.mjs) `<id>` from `$CODEX_HOME/hook-adapters/dotfiles/`:
+`command` resolves the home through Node for POSIX shells, `commandWindows` through `cmd.exe`. The
+adapter runs the shared check `ai/shared/hooks/checks/<id>.mjs` and emits Codex's dialect: a
+`PreToolUse` deny as `permissionDecision: "deny"`, a block on `PostToolUse`, `UserPromptSubmit`,
+`Stop` and `SubagentStop` as `decision: "block"`, and non-blank `additionalContext` on
+`SessionStart`, `UserPromptSubmit`, `PostToolUse` and `SubagentStart`. It never emits `ask`, a bare
+`allow` or blank context, which Codex rejects. Errors and malformed input go to stderr and allow the
+call. Review and trust each new registration in Codex's `/hooks` view.
+
+| id | Event | Matcher | Does |
+|---|---|---|---|
+| `harness-session-start` | SessionStart | `startup\|resume` | Adds a reminder that dotfiles manage the agent configuration |
+
+`tests/ai/codex-harness.test.ts` runs every Codex-bound hook through the exact registered command
+(`commandWindows` on Windows) with its fixtures, and validates input and output against
+[`schemas/`](schemas). Add a hook with `bun run new hook <id> ... --codex <matcher>` (see the
+[`harness-authoring`](../../shared/skills/harness-authoring/SKILL.md) skill).
 
 ## Commands
 
