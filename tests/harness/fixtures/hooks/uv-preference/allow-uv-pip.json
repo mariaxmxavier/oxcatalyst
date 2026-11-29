@@ -1,0 +1,1 @@
+{"files":{"uv.lock":""},"command":"uv pip install requests","expect":"allow"}

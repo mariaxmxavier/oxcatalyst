@@ -1,0 +1,1 @@
+{"files":{"package.json":"{\"scripts\":{\"lint\":\"eslint .\"}}"},"command":"npx eslint src","expect":"deny"}

@@ -1,0 +1,72 @@
+# Image of the Claude Code user directory (~/.claude, or $CLAUDE_CONFIG_DIR when set).
+#
+# `dot claude apply` makes every [[entries]] item exist in the target exactly as declared.
+# `dot claude clean` also moves every other top-level item to ~/.claude-backups/<timestamp>/,
+# except the Claude Code runtime state listed in [runtime].keep.
+# Nothing outside this file is allowed to change Claude's behavior from the user directory.
+#
+# mode = "link"  symlink to the source in this checkout (content is edited here, in Git)
+# mode = "copy"  regenerated copy; Claude Code may write to it, and apply/clean resets it
+version = 1
+
+[[entries]]
+name = "CLAUDE.md"
+source = "ai/harnesses/claude/CLAUDE.md"
+mode = "link"
+
+[[entries]]
+name = "settings.json"
+source = "ai/harnesses/claude/settings.json"
+mode = "copy"
+
+[[entries]]
+name = "hooks"
+source = "ai/harnesses/claude/hooks"
+mode = "link"
+
+[[entries]]
+name = "skills"
+source = "ai/shared/skills"
+mode = "link"
+
+[[entries]]
+name = "agents"
+source = "ai/shared/agents"
+mode = "link"
+
+# Files and folders Claude Code creates for its own state: credentials, history, sessions,
+# transcripts and caches. They do not configure behavior, so clean keeps them.
+# Plugins are kept on disk but only those enabled in settings.json are active.
+[runtime]
+keep = [
+  ".credentials.json",
+  ".last-cleanup",
+  ".last-update-result.json",
+  "backups",
+  "cache",
+  "chrome",
+  "daemon",
+  "daemon.log",
+  "debug",
+  "downloads",
+  "file-history",
+  "history.jsonl",
+  "ide",
+  "jobs",
+  "logs",
+  "mcp-needs-auth-cache.json",
+  "paste-cache",
+  "plans",
+  "plugins",
+  "projects",
+  "session-env",
+  "sessions",
+  "shell-snapshots",
+  "state",
+  "stats-cache.json",
+  "statsig",
+  "tasks",
+  "teams",
+  "telemetry",
+  "todos",
+]

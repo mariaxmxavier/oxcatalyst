@@ -1,0 +1,78 @@
+# Managed Codex user configuration. Runtime state is preserved by the reconciler.
+version = 1
+
+[[entries]]
+name = "config.toml"
+source = "ai/harnesses/codex/config.toml"
+mode = "copy"
+
+[[entries]]
+name = "hooks.json"
+source = "ai/harnesses/codex/hooks.json"
+mode = "copy"
+
+[[entries]]
+name = "hooks"
+source = "ai/shared/hooks"
+mode = "link"
+
+[[entries]]
+name = "hook-adapters/dotfiles"
+source = "ai/harnesses/codex/hooks"
+mode = "link"
+
+[[entries]]
+name = "agents/dotfiles"
+source = "ai/harnesses/codex/agents"
+mode = "link"
+
+[[entries]]
+name = "skills"
+source = "ai/shared/skills"
+mode = "children"
+target = "${HOME}/.agents/skills"
+
+[runtime]
+keep = [
+  "auth.json",
+  "auth.json.lock",
+  "auth.lock",
+  "sessions",
+  "history.jsonl",
+  "state_*.sqlite",
+  "state_*.sqlite-wal",
+  "state_*.sqlite-shm",
+  "cache",
+  "logs",
+  "log",
+  "tmp",
+  "shell_snapshots",
+  "archived_sessions",
+  "session_index.jsonl",
+  "version.json",
+  "installation_id",
+  # Codex runtime state observed in a live ~/.codex (Codex 0.169): databases, memories,
+  # threads, worktrees, sandbox, app-server, plugin/package caches and bundled system skills.
+  "*.sqlite",
+  "*.sqlite-shm",
+  "*.sqlite-wal",
+  "*.lock",
+  ".codex-provisioning-*.guard",
+  ".sandbox",
+  ".sandbox-bin",
+  ".sandbox-secrets",
+  ".sandbox_migration",
+  ".tmp",
+  "app-server-control",
+  "app-server-daemon",
+  "cap_sid",
+  "memories_v2",
+  "mention_usage.json",
+  "models_cache.json",
+  "packages",
+  "plugins",
+  "skills",
+  "thread-writer-locks",
+  "tui-thread-reference-capabilities",
+  "worktrees",
+]

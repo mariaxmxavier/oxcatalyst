@@ -1,0 +1,19 @@
+{
+  "description": "Dotfiles-managed Codex SessionStart hook.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','session-start.mjs')],{stdio:'inherit'})\" || true",
+            "commandWindows": "if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\session-start.mjs\") else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\session-start.mjs\") & if errorlevel 1 exit /b 0",
+            "statusMessage": "Loading workstation guidance",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

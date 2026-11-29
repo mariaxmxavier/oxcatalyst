@@ -1,0 +1,21 @@
+{
+  "name": "workstation-dotfiles",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render:claude-settings": "bun scripts/harness/render-claude-settings.ts",
+    "check:claude-settings": "bun scripts/harness/render-claude-settings.ts --check",
+    "sync:claude-schemas": "bun scripts/harness/sync-claude-schemas.ts",
+    "check:claude-schemas": "bun scripts/harness/sync-claude-schemas.ts --check",
+    "render:codex-agents": "bun scripts/harness/render-codex-agents.ts",
+    "check:codex-agents": "bun scripts/harness/render-codex-agents.ts --check",
+    "sync:codex-hook-schemas": "bun scripts/harness/sync-codex-hook-schemas.ts",
+    "check:codex-hook-schemas": "bun scripts/harness/sync-codex-hook-schemas.ts --check",
+    "test": "bun test tests/ai",
+    "check": "bun run check:claude-settings && bun run test"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "typescript": "6.0.3"
+  }
+}

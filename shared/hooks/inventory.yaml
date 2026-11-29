@@ -1,0 +1,31 @@
+# Hook intent, one entry per hook. Single source for every harness registration.
+#
+# id         file name of the check under checks/ (checks/<id>.mjs, exports check(event))
+# event      hook event name, as the harness documents it
+# matcher    tool or source matcher, per harness (omit a harness to skip it there)
+# timeout    seconds
+# status     status line shown while the hook runs
+#
+# A check returns null to allow, { deny, message } to block, or { context } to add model context.
+# Harness adapters translate that result into each harness's output format and fail open on errors.
+hooks:
+  - id: uv-preference
+    description: Deny pip install/uninstall in a project that has a uv.lock.
+    event: PreToolUse
+    matcher: { claude: Bash }
+    timeout: 10
+    status: Checking uv preference
+
+  - id: npm-script-preference
+    description: Deny npx/bunx/pnpm dlx when package.json already has a script for that binary.
+    event: PreToolUse
+    matcher: { claude: Bash }
+    timeout: 10
+    status: Checking npm script preference
+
+  - id: no-poll-loops
+    description: Deny sleep polling loops and watch -n.
+    event: PreToolUse
+    matcher: { claude: Bash }
+    timeout: 10
+    status: Checking for sleep loops
