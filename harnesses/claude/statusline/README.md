@@ -1,3 +1,10 @@
+---
+type: Guide
+title: "Claude Code status line"
+description: "How the Claude Code status line and subagent rows are built, installed and tested."
+resource: /ai/harnesses/claude/statusline/README.md
+---
+
 # Claude Code status line
 
 This folder holds the status line script for Claude Code. It is linked as `~/.claude/statusline`
@@ -54,7 +61,17 @@ When `COLUMNS` is set (Claude Code sets it), the line is kept 4 columns narrower
 Segments are dropped in this order until it fits: session, duration, cost, diff, repo, directory,
 branch, model, usage, context.
 
-## Subagent rows (`--subagent`)
+## Subagent rows
+
+Claude Code 2.1.326 and later support `AgentRow` mod rendering. The managed
+`skills/agent-rows` plugin uses the same row formatter as the legacy `--subagent` command.
+Claude discovers it as `agent-rows@skills-dir`; `claude plugin validate
+ai/harnesses/claude/mods/agent-rows` and `claude plugin test
+ai/harnesses/claude/mods/agent-rows` validate the plugin and its event handling. The legacy
+setting remains as a fallback until discovery and rendering have been verified in a live session.
+The mod reads the clock from Claude's API and leaves the engine's row unchanged if rendering fails.
+
+## Legacy subagent rows (`--subagent`)
 
 The docs page that `subagentStatusLine` links to (`statusline#subagent-status-lines`) has no such
 section. The contract below was read from the Claude Code 2.1.332 CLI, which also logs that

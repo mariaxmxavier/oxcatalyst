@@ -1,3 +1,10 @@
+---
+type: Instructions
+title: "CLAUDE"
+description: "User-level Claude Code instructions, linked to ~/.claude/CLAUDE.md by harness.toml."
+resource: /ai/harnesses/claude/CLAUDE.md
+---
+
 <!--
 User-level Claude Code instructions, linked to ~/.claude/CLAUDE.md by harness.toml.
 It stays thin: the content lives in ai/shared/instructions/AGENTS.md (shared with Codex), which

@@ -4,7 +4,8 @@
  * Usage (from settings.json): node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs" <hook-id>
  *
  * Reads the hook event JSON on stdin, runs ai/shared/hooks/checks/<hook-id>.mjs and writes the
- * Claude Code response. Every run, allow included, prints a systemMessage for the user
+ * Claude Code response. Runs print a systemMessage for the user, except PreCompact, whose
+ * stdout Claude treats as compaction instructions and whose systemMessage it discards
  * (ai/shared/hooks/message.mjs). Any error allows the call (fail open) and is reported on stderr,
  * which Claude Code shows only in debug output.
  *
@@ -19,6 +20,7 @@ const ID = /^[a-z0-9][a-z0-9-]*$/;
 
 export function respond(event, result, { id, pass } = {}) {
   const name = event?.hook_event_name;
+  if (name === "PreCompact" && !result?.deny) return null;
   const message = { systemMessage: systemMessage(id ?? "hook", result, pass) };
   if (result?.deny) {
     if (name === "PreToolUse") {

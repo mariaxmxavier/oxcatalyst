@@ -1,3 +1,10 @@
+---
+type: Instructions
+title: "Repository Operating Manual"
+description: "This file is the portable baseline for working in a repository with AI agents."
+resource: /ai/shared/instructions/AGENTS.md
+---
+
 # Repository Operating Manual
 
 This file is the portable baseline for working in a repository with AI agents. Follow the repository's own `AGENTS.md`, contributor guide, and architecture decisions when they add project-specific detail. If instructions conflict, follow the more local instruction unless it conflicts with security or an explicit user request.

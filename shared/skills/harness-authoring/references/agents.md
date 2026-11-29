@@ -1,3 +1,10 @@
+---
+type: Reference
+title: "Agent standard"
+description: "An agent is a thin worker: a role, one job, a dispatch contract, and the skills it follows."
+resource: /ai/shared/skills/harness-authoring/references/agents.md
+---
+
 # Agent standard
 
 An agent is a thin worker: a role, one job, a dispatch contract, and the skills it follows. Reusable

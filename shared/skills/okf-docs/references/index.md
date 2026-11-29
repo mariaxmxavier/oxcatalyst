@@ -2,6 +2,4 @@
 
 OKF format reference.
 
-## Documents
-
-* [format.md](format.md) - Repository Markdown (not an OKF concept).
+* [format.md](format.md) - Summary of the OKF v0.3 format: concepts, frontmatter, indexes and bundle layout.

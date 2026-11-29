@@ -1,3 +1,10 @@
+---
+type: Guide
+title: "Codex harness"
+description: "The Codex user home is `$CODEX_HOME`, or `~/.codex` when that variable is unset."
+resource: /ai/harnesses/codex/README.md
+---
+
 # Codex harness
 
 The Codex user home is `$CODEX_HOME`, or `~/.codex` when that variable is unset. Its managed image is

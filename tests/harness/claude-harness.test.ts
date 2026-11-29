@@ -122,6 +122,10 @@ describe("hooks", () => {
           expect(result.stderr).toBe("");
           expect(result.exitCode).toBe(0);
 
+          if (intent.event === "PreCompact") {
+            expect(stdout).toBe("");
+            return;
+          }
           const output = JSON.parse(stdout);
           const validateOutput = validator(`${intent.event}Output`);
           expect(validateOutput(output) ? [] : validateOutput.errors).toEqual([]);
@@ -142,7 +146,7 @@ describe("hooks", () => {
         } finally {
           cleanup(cwd);
         }
-      });
+      }, 30000); // python-format runs Black, which can take seconds on a cold start
     }
   }
 

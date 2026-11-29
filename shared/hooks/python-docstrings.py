@@ -4,6 +4,32 @@ import re
 import sys
 
 
+def section_text(doc, heading):
+    """Return a Google-style section's body, excluding later sections."""
+    lines = doc.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip() != f"{heading}:":
+            continue
+        indent = len(line) - len(line.lstrip())
+        body = []
+        for following in lines[index + 1:]:
+            if following.strip() and len(following) - len(following.lstrip()) <= indent:
+                break
+            body.append(following)
+        return "\n".join(body)
+    return None
+
+
+def function_body_nodes(node):
+    """Walk a function body without attributing nested scopes to its parent."""
+    pending = list(node.body)
+    while pending:
+        current = pending.pop()
+        yield current
+        if not isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            pending.extend(ast.iter_child_nodes(current))
+
+
 def inspect(path):
     """Collect findings for a Python source file."""
     try:
@@ -29,10 +55,11 @@ def inspect(path):
             args.append(node.args.vararg.arg)
         if node.args.kwarg:
             args.append(node.args.kwarg.arg)
+        args_section = section_text(doc, "Args") or ""
         for arg in args:
-            if not re.search(r"(?m)^\s*\*{0,2}" + re.escape(arg) + r"(?:\s*\([^\n]*\))?\s*:", doc) or not re.search(r"(?m)^\s*Args:\s*$", doc):
+            if not re.search(r"(?m)^\s*\*{0,2}" + re.escape(arg) + r"(?:\s*\([^\n]*\))?\s*:", args_section):
                 findings.append(f"{prefix}: missing Args entry for {arg}")
-        body = list(ast.walk(node))
+        body = list(function_body_nodes(node))
         yields = any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in body)
         returns = any(isinstance(n, ast.Return) and n.value is not None for n in body)
         section = "Yields" if yields else "Returns" if returns else None

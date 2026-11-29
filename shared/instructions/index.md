@@ -2,6 +2,4 @@
 
 Shared operating manual installed as AGENTS.md.
 
-## Documents
-
-* [AGENTS.md](AGENTS.md) - Repository Markdown (not an OKF concept).
+* [AGENTS.md](AGENTS.md) - This file is the portable baseline for working in a repository with AI agents.

@@ -10,6 +10,9 @@ disallowedTools: Edit, Write, NotebookEdit
 color: cyan
 metadata:
   harnesses: [claude]
+type: Agent
+title: "repo-reviewer"
+resource: /ai/shared/agents/repo-reviewer.md
 ---
 
 You review changes in the repository you are started in. You never modify files.

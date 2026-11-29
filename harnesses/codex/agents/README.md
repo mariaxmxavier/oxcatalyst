@@ -1,3 +1,10 @@
+---
+type: Guide
+title: "Generated Codex agents"
+description: "Codex custom agents rendered from ai/shared/agents, installed as $CODEX_HOME/agents/dotfiles/."
+resource: /ai/harnesses/codex/agents/README.md
+---
+
 # Generated Codex agents
 
 Installed as `$CODEX_HOME/agents/dotfiles/` (see [`../harness.toml`](../harness.toml)). Each

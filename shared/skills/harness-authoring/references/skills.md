@@ -1,3 +1,10 @@
+---
+type: Reference
+title: "Skill and command standard"
+description: "One folder serves both harnesses: Claude reads `~/.claude/skills/<name>/SKILL.md` (a link to `ai/shared/skills`), Codex reads `~/.agents/skills/<name>/SKILL.md` (one link per skill)."
+resource: /ai/shared/skills/harness-authoring/references/skills.md
+---
+
 # Skill and command standard
 
 One folder serves both harnesses: Claude reads `~/.claude/skills/<name>/SKILL.md` (a link to

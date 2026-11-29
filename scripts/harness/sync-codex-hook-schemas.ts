@@ -5,10 +5,10 @@ import {
   readdirSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { CODEX_DIR, formatJson } from "./lib.ts";
+import { isManagedCodexSchemaFile, stageCodexSchemaFiles } from "./schema-sync-files.ts";
 
 const API = "https://api.github.com/repos/openai/codex";
 const GENERATED = "codex-rs/hooks/schema/generated";
@@ -19,7 +19,9 @@ const requested = process.argv.slice(2).find((arg) => !arg.startsWith("-"));
 const regex = /^rust-v(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)$/;
 
 if (!existsSync(schemasDir) && existsSync(backupDir)) renameSync(backupDir, schemasDir);
-if (existsSync(schemasDir) && existsSync(backupDir)) rmSync(backupDir, { recursive: true, force: true });
+if (existsSync(schemasDir) && existsSync(backupDir)) {
+  throw new Error(`both schema directory and previous backup exist; inspect ${backupDir} before retrying`);
+}
 
 async function fetchOk(url: string) {
   const response = await fetch(url, {
@@ -37,9 +39,11 @@ async function latestTag() {
   return release.tag_name as string;
 }
 
-async function makeSet(tag: string) {
+async function makeSet(tag: string, recordedRevision?: string) {
   if (!regex.test(tag)) throw new Error(`expected a Codex release tag such as rust-v0.169.0, got ${tag}`);
-  const entries = await (await fetchOk(`${API}/contents/${GENERATED}?ref=${encodeURIComponent(tag)}`)).json();
+  const revision = recordedRevision ?? (await (await fetchOk(`${API}/commits/${encodeURIComponent(tag)}`)).json()).sha;
+  if (!/^[0-9a-f]{40}$/.test(revision ?? "")) throw new Error(`invalid immutable revision for ${tag}`);
+  const entries = await (await fetchOk(`${API}/contents/${GENERATED}?ref=${revision}`)).json();
   if (!Array.isArray(entries)) throw new Error(`${tag} generated schemas endpoint is not a file list`);
   const files = entries
     .filter((entry: any) => entry.type === "file" && /^[a-z0-9-]+\.command\.(input|output)\.schema\.json$/.test(entry.name))
@@ -62,6 +66,7 @@ async function makeSet(tag: string) {
   output.set("source.json", formatJson({
     repository: "openai/codex",
     tag,
+    revision,
     path: GENERATED,
     files: files.map((file: any) => file.name),
   }));
@@ -79,7 +84,7 @@ function compare(files: Map<string, string>) {
   }
   if (existsSync(schemasDir)) {
     for (const name of readdirSync(schemasDir)) {
-      if (files.has(name)) continue;
+      if (files.has(name) || !isManagedCodexSchemaFile(name)) continue;
       console.error(`stale extra: ai/harnesses/codex/schemas/${name}`);
       stale = true;
     }
@@ -91,7 +96,7 @@ function commit(files: Map<string, string>) {
   const parent = join(CODEX_DIR, ".schema-sync-");
   const staging = mkdtempSync(parent);
   try {
-    for (const [name, content] of files) writeFileSync(join(staging, name), content);
+    stageCodexSchemaFiles(schemasDir, staging, files);
     if (existsSync(schemasDir)) renameSync(schemasDir, backupDir);
     try {
       renameSync(staging, schemasDir);
@@ -110,7 +115,9 @@ const recordedPath = join(schemasDir, "VERSION");
 const recorded = existsSync(recordedPath) ? readFileSync(recordedPath, "utf8").trim() : "";
 const tag = check ? recorded : (requested ?? await latestTag());
 if (!tag) throw new Error("schema VERSION is missing; run sync without --check");
-const files = await makeSet(tag);
+const recordedSource = join(schemasDir, "source.json");
+const revision = check && existsSync(recordedSource) ? JSON.parse(readFileSync(recordedSource, "utf8")).revision : undefined;
+const files = await makeSet(tag, revision);
 if (check) {
   if (compare(files)) process.exit(1);
   console.log(`Codex hook schemas match ${tag}`);

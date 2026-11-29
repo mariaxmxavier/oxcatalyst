@@ -1,10 +1,17 @@
+---
+type: Guide
+title: "Claude Code harness"
+description: "The image of the Claude Code user directory (`~/.claude`, or `$CLAUDE_CONFIG_DIR` when set)."
+resource: /ai/harnesses/claude/README.md
+---
+
 # Claude Code harness
 
 The image of the Claude Code user directory (`~/.claude`, or `$CLAUDE_CONFIG_DIR` when set).
 [`harness.toml`](harness.toml) lists every entry that may exist there. Nothing else in that directory
 may change Claude's behavior.
 
-Targets Claude Code **<!-- claude-code-version -->2.1.326<!-- /claude-code-version -->**, the version
+Targets Claude Code **<!-- claude-code-version -->2.1.332<!-- /claude-code-version -->**, the version
 the vendored schemas in [`schemas/`](schemas) come from. Update it with `bun run sync:claude-schemas`.
 That command resolves the latest stable release (npm dist-tag `stable`), vendors the settings schema
 the keybindings schema, and the hook contract, and rewrites this version.
@@ -60,6 +67,10 @@ JSON holds no comments, so every key of [`settings.json`](settings.json) is docu
 marked *rendered* are generated; change their source, then run `bun run render:claude-settings`.
 Reference: [All settings](https://code.claude.com/docs/en/settings-reference).
 
+Claude Code 2.1.287 and later ignore the early-access `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS`
+flag; [mods are enabled by default](https://code.claude.com/docs/en/plugins/mods/overview#turn-mods-on-or-off).
+The harness therefore does not set that flag. Plugin enablement remains controlled separately.
+
 ### Display
 
 | Subcategory | Key | Value | Effect |
@@ -81,7 +92,6 @@ Reference: [All settings](https://code.claude.com/docs/en/settings-reference).
 | Context | `autoCompactEnabled` | `true` | Compact the conversation automatically near the context limit |
 | Context | `skillListingBudgetFraction` | `0.06` | Reserve 6% of the context window (default 1%) for the skill listing, so skill descriptions are not cut |
 | Instructions | `pluginConfigs["cc-plugin-agents-md@builtin"].options.instructionFiles` | `"claude-md-and-agents-md"` | **Project instructions** of the built-in AGENTS.md plugin: read both a repository's `CLAUDE.md` and its `AGENTS.md` (shared with Codex). `"claude-md-or-agents-md"` reads AGENTS.md only when there is no CLAUDE.md. Read only from user or managed settings |
-| Environment | `env.CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` | `"1"` | Enables function hooks. Not in the env-vars reference at 2.1.326 |
 
 ### Permissions (*rendered*)
 
@@ -129,7 +139,7 @@ falls back to `~/.claude/plans` when it resolves outside the project. Category f
 
 | Key | Value | Effect |
 |---|---|---|
-| `enabledPlugins` | `{}` | No plugins enabled by the harness. The key stays so the harness owns it |
+| `enabledPlugins` | `{}` | No marketplace plugins enabled by the harness. The managed `agent-rows@skills-dir` mod is discovered separately |
 
 To enable a plugin, add `"<plugin>@<marketplace>": true` to `enabledPlugins` here. A marketplace
 Claude Code does not know yet also needs an `extraKnownMarketplaces` entry. A plugin enabled through
@@ -140,6 +150,7 @@ Claude Code does not know yet also needs an `extraKnownMarketplaces` entry. A pl
 | Entry | Mode | Purpose |
 |---|---|---|
 | `statusline/` | link | Script behind `statusLine` and `subagentStatusLine` (`statusline.mjs`; `--subagent` selects the subagent layout) |
+| `skills/agent-rows` | link | Claude Code mod that renders agent rows through `ui.render`; the legacy setting is kept as a fallback |
 | `keybindings.json` | copy | [Keyboard shortcuts](https://code.claude.com/docs/en/keybindings). A copy because `/keybindings` writes it |
 
 ## Hooks *(rendered)*

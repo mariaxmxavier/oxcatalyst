@@ -96,7 +96,7 @@ describe("hooks", () => {
         } finally {
           cleanup(cwd);
         }
-      });
+      }, 30000); // python-format runs Black, which can take seconds on a cold start
     }
   }
 

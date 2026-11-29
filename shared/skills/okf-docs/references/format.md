@@ -1,3 +1,10 @@
+---
+type: Reference
+title: "OKF v0.3 format used here"
+description: "Summary of the OKF v0.3 format: concepts, frontmatter, indexes and bundle layout."
+resource: /ai/shared/skills/okf-docs/references/format.md
+---
+
 # OKF v0.3 format used here
 
 Sources: the Google Cloud blog "Introducing OKF v0.3" (Nov 18, 2026) and the OKF tools page section

@@ -1,3 +1,10 @@
+---
+type: Reference
+title: "Claude workflow standard"
+description: "A workflow is a JavaScript script that Claude Code runs to orchestrate many subagents."
+resource: /ai/shared/skills/harness-authoring/references/workflows.md
+---
+
 # Claude workflow standard
 
 A workflow is a JavaScript script that Claude Code runs to orchestrate many subagents. Intermediate

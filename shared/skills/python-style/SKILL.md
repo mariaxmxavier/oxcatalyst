@@ -3,6 +3,9 @@ name: python-style
 description: Use this skill when writing or editing Python code; it applies Black formatting and Google-style docstrings.
 metadata:
   area: python
+type: Skill
+title: "python-style"
+resource: /ai/shared/skills/python-style/SKILL.md
 ---
 
 # Python style

@@ -1,3 +1,10 @@
+---
+type: Reference
+title: "Hook standard"
+description: "A hook is written once as a pure check and bound per harness from one inventory entry."
+resource: /ai/shared/skills/harness-authoring/references/hooks.md
+---
+
 # Hook standard
 
 A hook is written once as a pure check and bound per harness from one inventory entry. The harness
@@ -29,8 +36,9 @@ export function check(event) {
 }
 ```
 
-Every hook run prints one `systemMessage` for the user, as dotfiles-dudamx hooks do: the
-result's `message`, else `PASS`, else `<id>: ok` (`ai/shared/hooks/message.mjs`).
+Hook runs print one `systemMessage` for the user: the result's `message`, else `PASS`, else
+`<id>: ok` (`ai/shared/hooks/message.mjs`). Claude's `PreCompact` is silent on success:
+Claude treats its stdout as compaction instructions and discards its `systemMessage`.
 
 - Pure and fast: read stdin fields and local files only. No network, no writes, no prompts.
 - Guard the input first (`event?.tool_name !== "Bash"` returns `null`). Unknown shapes allow.

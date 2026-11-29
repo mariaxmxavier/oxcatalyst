@@ -51,6 +51,12 @@ name = "skills"
 source = "ai/shared/skills"
 mode = "children"
 
+# Claude discovers a mod as a skills-directory plugin without a marketplace install.
+[[entries]]
+name = "skills/agent-rows"
+source = "ai/harnesses/claude/mods/agent-rows"
+mode = "link"
+
 [[entries]]
 name = "agents"
 source = "ai/shared/agents"

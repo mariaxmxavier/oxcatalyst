@@ -3,6 +3,9 @@ name: okf-docs
 description: Use this skill when a task created or wrote files and documentation is needed, or when the okf-docs Stop hook blocks the end of a task listing missing OKF documents; it writes each document in the Open Knowledge Format (OKF v0.3) so Google Cloud Knowledge Catalog can ingest the repository as a bundle.
 metadata:
   area: documentation
+type: Skill
+title: "okf-docs"
+resource: /ai/shared/skills/okf-docs/SKILL.md
 ---
 
 # OKF documentation

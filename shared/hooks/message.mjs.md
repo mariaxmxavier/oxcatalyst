@@ -9,4 +9,4 @@ timestamp: 2026-11-29T00:00:00Z
 
 # Schema
 Exports `systemMessage(id, result, pass)`. Returns the check's `message`, else `<id>: blocked` on deny,
-else the check's exported `PASS`, else `<id>: context added` or `<id>: ok`.
+else `<id>: <first line of the added context>`, else the check's exported `PASS`, else `<id>: ok`.

@@ -1,3 +1,10 @@
+---
+type: Guide
+title: "Claude Code keybindings"
+description: "Documents keybindings.json: the Claude Code key bindings this harness changes and why."
+resource: /ai/harnesses/claude/keybindings.md
+---
+
 # Claude Code keybindings
 
 Documents [`keybindings.json`](keybindings.json). JSON has no comments, so the notes live here.
