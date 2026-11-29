@@ -1,1 +1,1 @@
-{"input":{"TODO(new)":"the event fields for a case the check allows"},"expect":"allow"}
+{"input":{"tool_name":"Write","tool_input":{"file_path":"x.txt"}},"files":{"x.txt":"hello"},"expect":"allow","harnesses":["claude"]}

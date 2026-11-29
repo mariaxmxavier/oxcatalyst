@@ -1,1 +1,1 @@
-{"input":{"TODO(new)":"the event fields for a case the check adds context to"},"expect":"context"}
+{"input":{"source":"compact","session_id":""},"expect":"allow"}

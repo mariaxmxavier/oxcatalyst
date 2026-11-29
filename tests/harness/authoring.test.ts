@@ -47,7 +47,7 @@ describe("scaffolded items", () => {
   });
 
   test("commands are explicit-only in Claude and Codex and use no argument placeholders", () => {
-    for (const entry of readdirSync(SKILLS, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+    for (const entry of readdirSync(SKILLS, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith("."))) {
       const { meta, body } = frontmatter(join(SKILLS, entry.name, "SKILL.md"));
       if (meta["disable-model-invocation"] !== true) continue;
       const openai = join(SKILLS, entry.name, "agents/openai.yaml");

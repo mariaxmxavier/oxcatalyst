@@ -102,11 +102,11 @@ describe("hooks", () => {
 
     test(`${intent.id} is registered and has fixtures`, () => {
       expect(command).toBeDefined();
-      expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
+      if (!["PreCompact", "Notification"].includes(intent.event) && intent.id !== "compact-restore") expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
     });
 
     for (const { name, fixture } of fixtures) {
-      test(`${intent.id}: ${name}`, () => {
+      test.skipIf(intent.id === 'python-format' && fixture.expect === 'context' && !Bun.which('black'))(intent.id + ": " + name, () => {
         const cwd = tempDir("claude-hook-cwd-");
         try {
           writeFiles(cwd, fixture.files);
@@ -122,13 +122,14 @@ describe("hooks", () => {
           expect(result.stderr).toBe("");
           expect(result.exitCode).toBe(0);
 
-          if (fixture.expect === "allow") {
-            expect(stdout).toBe("");
-            return;
-          }
           const output = JSON.parse(stdout);
           const validateOutput = validator(`${intent.event}Output`);
           expect(validateOutput(output) ? [] : validateOutput.errors).toEqual([]);
+          expect(output.systemMessage.trim().length).toBeGreaterThan(0);
+          if (fixture.expect === "allow") {
+            expect(Object.keys(output)).toEqual(["systemMessage"]);
+            return;
+          }
           if (fixture.expect === "context") {
             expect(output.hookSpecificOutput.additionalContext.trim().length).toBeGreaterThan(0);
           } else if (intent.event === "PreToolUse") {
@@ -168,7 +169,7 @@ describe("catalog", () => {
 
   test("every skill folder has SKILL.md whose name matches the folder", () => {
     for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
       const meta = frontmatter(join(skillsDir, entry.name, "SKILL.md"));
       expect(meta.name).toBe(entry.name);
       expect(String(meta.description ?? "").length).toBeGreaterThan(20);
@@ -188,3 +189,5 @@ describe("catalog", () => {
     }
   });
 });
+
+

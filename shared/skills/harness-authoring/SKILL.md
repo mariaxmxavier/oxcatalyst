@@ -58,7 +58,7 @@ skill the agents load, not a copy in each agent body.
 
 | Mistake | Why it fails | Do instead |
 |---|---|---|
-| Creating the folder under `~/.claude/...` | it is a link into this checkout or is moved by `dot claude clean` | create it in the checkout with `bun run new` |
+| Creating the folder under `~/.claude/...` | it is a link into this checkout or is moved by `dotfiles claude clean` | create it in the checkout with `bun run new` |
 | Writing a `.claude/commands/*.md` file | Codex never sees it, and Claude merged commands into skills | `bun run new command` |
 | Hand-editing `hooks.json` or the `hooks` key of `settings.json` | the next render overwrites it and `check` fails | edit `inventory.yaml`, run the renders |
 | A hook that throws or exits non-zero | a broken hook would block every session | return `null`; the adapters already fail open |
@@ -70,12 +70,12 @@ skill the agents load, not a copy in each agent body.
 | Does `bun run check` pass? | a stale render, schema error or leftover `TODO(new)` | fix the source, rerun the renders |
 | Does each hook have a deny/context fixture, and an allow fixture for each way it lets a call through? | the behavior is untested | add fixtures under `tests/ai/fixtures/hooks/<id>/` |
 | Is the new item in its harness README table (hooks, workflows)? | the install map is out of date | add the row |
-| Was it seen live (`/skills`, `/agents`, `/hooks` in Claude; `/hooks` in Codex) after `dot install`? | discovery is unproven | say so in the hand-over |
+| Was it seen live (`/skills`, `/agents`, `/hooks` in Claude; `/hooks` in Codex) after `dotfiles install`? | discovery is unproven | say so in the hand-over |
 
 ## Boundary
 
 **Owns:** the authoring standard and templates for skills, commands, agents, hooks and Claude
 workflows in this repository, and the `bun run new` scaffolder that applies them.
 
-**Does not own:** installing or repairing a harness home (`harness-doctor`, `dot claude|codex`),
+**Does not own:** installing or repairing a harness home (`harness-doctor`, `dotfiles claude|codex`),
 vendored schemas (`bun run sync:*`), and the content of any single item.

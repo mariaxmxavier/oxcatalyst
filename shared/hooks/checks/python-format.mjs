@@ -1,16 +1,21 @@
-/**
- * Run Black on Python files a file-edit tool just wrote inside the working directory.
- *
- * Event: PostToolUse, matcher claude: Write|Edit, codex: apply_patch. TODO(new): name the event fields this check reads.
- * Returns null to allow, { deny, message } to block, or { context } to add model context.
- * Keep it pure: no network, no writes. Any unexpected input allows.
- */
-
-export function check(event) {
-  if (event?.hook_event_name !== "PostToolUse") return null;
-  const input = event?.tool_input;
-  if (typeof input !== "object" || input === null) return null;
-
-  // TODO(new): decide, then return null, { deny, message } or { context }.
-  return null;
+/** Format edited Python files using the installed Black executable. */
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
+import { editedPythonFiles } from '../python-files.mjs';
+export const PASS = 'python-format: no Python file reformatted';
+export function check(event, { run = spawnSync } = {}) {
+  const messages = [];
+  for (const file of editedPythonFiles(event)) {
+    try {
+      const before = readFileSync(file, 'utf8');
+      const result = run('black', ['--quiet', file], { cwd: event.cwd, encoding: 'utf8', timeout: 15000, windowsHide: true });
+      if (result.error) continue;
+      const name = relative(event.cwd, file);
+      if (result.status !== 0) messages.push(`Black could not format ${name}: ${(result.stderr || '').trim().slice(0, 1000)}`);
+      else if (before !== readFileSync(file, 'utf8')) messages.push(`Black formatted ${name}.`);
+    } catch { /* fail open */ }
+  }
+  return messages.length ? { context: messages.join('\n').slice(0, 4000) } : null;
 }
+

@@ -1,0 +1,1 @@
+{"input":{"tool_name":"apply_patch","tool_input":{"patch":"*** Begin Patch\n*** Update File: x.py\n*** End Patch"}},"files":{"x.py":"def example(x):\n    return x\n"},"expect":"context","harnesses":["codex"]}

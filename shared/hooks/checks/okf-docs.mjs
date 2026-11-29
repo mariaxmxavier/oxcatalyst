@@ -12,6 +12,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
+/** systemMessage shown to the user when this check allows the call. */
+export const PASS = "okf-docs: every written file is documented";
+
 const MAX_TRANSCRIPT = 16 * 1024 * 1024;
 const IGNORED = new Set([".git", "node_modules"]);
 const RESERVED = new Set(["index.md", "log.md"]);

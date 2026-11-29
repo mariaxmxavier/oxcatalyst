@@ -51,6 +51,7 @@ const NEUTRAL: Record<string, unknown> = {
   agent_id: "agent-test",
   agent_type: "general-purpose",
   trigger: "manual",
+  custom_instructions: null,
   reason: "other",
 };
 

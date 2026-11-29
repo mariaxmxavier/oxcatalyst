@@ -5,6 +5,9 @@
  * Quoted text, heredoc bodies and comments are ignored.
  */
 
+/** systemMessage shown to the user when this check allows the call. */
+export const PASS = "no-poll-loops: no sleep loop found";
+
 export const MESSAGE =
   "Sleep loops are denied. Run the command in the foreground if it fits the tool timeout; " +
   "otherwise run it in the background once and wait for its completion notice.";
@@ -84,9 +87,36 @@ function watchHasInterval(args) {
   return false;
 }
 
+// PowerShell loop bodies are brace-delimited. Mask literals and comments before scanning so
+// examples printed as strings cannot accidentally block a command.
+function powershellPolling(src) {
+  const masked = src.replace(/'(?:''|[^'])*'|"(?:`.|[^"])*"|#[^\r\n]*/g, (s) => " ".repeat(s.length));
+  const loops = /\b(?:while|for|foreach|do)\b/gi;
+  for (const match of masked.matchAll(loops)) {
+    let i = match.index + match[0].length;
+    let parens = 0;
+    for (; i < masked.length; i++) {
+      if (masked[i] === "(") parens++;
+      else if (masked[i] === ")") parens--;
+      else if (masked[i] === "{" && parens === 0) break;
+      else if (masked[i] === "}" && parens === 0) break;
+    }
+    if (masked[i] !== "{") continue;
+    const start = ++i;
+    let depth = 1;
+    for (; i < masked.length && depth; i++) {
+      if (masked[i] === "{") depth++;
+      else if (masked[i] === "}") depth--;
+    }
+    if (/(?:^|[;\n|&{}])\s*(?:start-sleep|sleep)\b/i.test(masked.slice(start, depth ? masked.length : i - 1))) return true;
+  }
+  return false;
+}
+
 export function isPolling(command) {
   const src = String(command);
   if (src.length > MAX_INPUT) return false;
+  if (powershellPolling(src)) return true;
   let pending = 0;
   let depth = 0;
   for (const words of tokenise(src)) {

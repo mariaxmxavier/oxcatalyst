@@ -20,12 +20,17 @@ Read 2026-11-29.
 ## The check
 
 ```js
+export const PASS = "no-force-push: no force push found"; // shown to the user on allow
+
 export function check(event) {
-  // null                      allow, print nothing
+  // null                      allow; the user sees PASS
   // { deny, message? }        block; deny is the reason the model sees, message is shown to the user
-  // { context }               add model context (events that accept it)
+  // { context, message? }     add model context (events that accept it)
 }
 ```
+
+Every hook run prints one `systemMessage` for the user, as dotfiles-dudamx hooks do: the
+result's `message`, else `PASS`, else `<id>: ok` (`ai/shared/hooks/message.mjs`).
 
 - Pure and fast: read stdin fields and local files only. No network, no writes, no prompts.
 - Guard the input first (`event?.tool_name !== "Bash"` returns `null`). Unknown shapes allow.

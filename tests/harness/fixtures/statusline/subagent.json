@@ -18,7 +18,7 @@
         "description": "Review the diff",
         "label": "Reading files",
         "startTime": 1764399867000,
-        "model": "claude-sonnet",
+        "model": "claude-sonnet-4-5",
         "contextWindowSize": 200000,
         "tokenCount": 30000,
         "tokenSamples": [12000, 21000, 30000],

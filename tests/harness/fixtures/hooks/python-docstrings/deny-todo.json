@@ -1,1 +1,1 @@
-{"input":{"TODO(new)":"the event fields for a case the check denies"},"expect":"deny"}
+{"input":{"tool_name":"Write","tool_input":{"file_path":"x.py"}},"files":{"x.py":"def example(x):\n    return x\n"},"expect":"context","harnesses":["claude"]}

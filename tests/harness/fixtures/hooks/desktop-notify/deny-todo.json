@@ -1,1 +1,1 @@
-{"input":{"TODO(new)":"the event fields for a case the check denies"},"expect":"deny"}
+{"input":{"message":"","notification_type":"idle_prompt"},"expect":"allow"}

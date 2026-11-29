@@ -7,6 +7,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+/** systemMessage shown to the user when this check allows the call. */
+export const PASS = "npm script preference: no package runner to redirect";
+
 const RUNNER = /(^|[;&|\s(])(npx|pnpx|bunx|bun\s+x|(pnpm|yarn)\s+(dlx|exec)|npm\s+exec)(\s|$)/;
 
 function stripVersion(spec) {

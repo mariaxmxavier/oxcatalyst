@@ -170,7 +170,7 @@ switch (kind) {
     const matcherNote = Object.entries(matcher).map(([h, m]) => `${h}: ${m || '""'}`).join(", ");
     add(
       join(ROOT, "ai/shared/hooks/checks", `${name}.mjs`),
-      render("hook/check.mjs.tmpl", { description, event, matcherNote: matcherNote ? `, matcher ${matcherNote}` : "", guard }),
+      render("hook/check.mjs.tmpl", { id: name, description, event, matcherNote: matcherNote ? `, matcher ${matcherNote}` : "", guard }),
     );
 
     const fixtureDir = join(ROOT, "tests/ai/fixtures/hooks", name);
@@ -228,6 +228,6 @@ if (kind === "hook") console.log(`${dryRun ? "would append" : "appended"} ${name
 if (!dryRun) for (const step of after) step();
 
 console.log("\nNext:");
-for (const step of [...next, "Run `bun run check` until it passes (it fails while TODO(new) markers remain).", "After `dot install`, confirm discovery in the harness (/skills, /agents, /hooks)."]) {
+for (const step of [...next, "Run `bun run check` until it passes (it fails while TODO(new) markers remain).", "After `dotfiles install`, confirm discovery in the harness (/skills, /agents, /hooks)."]) {
   console.log(`  - ${step}`);
 }

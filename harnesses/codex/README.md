@@ -23,7 +23,7 @@ compared offline with `bun run check:codex-hook-schemas`.
 | each `ai/shared/skills/<name>/` | `$HOME/.agents/skills/<name>/` | child directory link |
 
 `config.toml` and `hooks.json` are copies so Codex runtime state stays outside the checkout. If either
-copy is edited, `dot codex apply` backs up the drifted file and restores the committed version.
+copy is edited, `dotfiles codex apply` backs up the drifted file and restores the committed version.
 
 Agents: each `ai/harnesses/codex/agents/<name>.toml` is generated from the portable name, description
 and instructions of [`ai/shared/agents/<name>.md`](../../shared/agents/) by
@@ -62,12 +62,17 @@ call. Review and trust each new registration in Codex's `/hooks` view.
 
 | Command | Effect |
 |---|---|
-| `dot codex status` | Report managed entries, runtime state, conflicts, drift and extra entries |
-| `dot codex apply` | Create or repair declared links and regenerated copies, backing up conflicts first |
-| `dot codex clean` | Apply the image and back up every non-runtime extra entry |
-| `dot codex` | Clean the Codex home, preserving only declared runtime state and backing up other extras |
-| `dot install` | Apply each harness declared in `links.toml`; Codex runs clean mode via `clean_on_install = true` |
+| `dotfiles codex status` | Report managed entries, runtime state, conflicts, drift and extra entries |
+| `dotfiles codex apply` | Create or repair declared links and regenerated copies, backing up conflicts first |
+| `dotfiles codex clean` | Apply the image and back up every non-runtime extra entry |
+| `dotfiles codex` | Clean the Codex home, preserving only declared runtime state and backing up other extras |
+| `dotfiles install` | Apply each harness declared in `links.toml`; Codex runs clean mode via `clean_on_install = true` |
 
 The backup directory is outside `$CODEX_HOME`, at `$CODEX_HOME-backups/<timestamp>` (for a custom
 home, beside that home). Codex runtime files such as credentials, session transcripts, history,
 SQLite state and logs listed in `harness.toml` remain in place during cleanup.
+
+Codex uses the top-level `notify` command to send an OS notification when an agent turn completes.
+This runs outside the TUI and uses the managed hook adapter. TUI notifications are disabled to
+avoid duplicate completion notifications; enable `tui.notifications` if you also need terminal
+notifications such as approval prompts and accept possible duplicates.

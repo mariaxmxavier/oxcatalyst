@@ -80,8 +80,8 @@ Codex matcher: `apply_patch`; the file paths come from the `*** Add File:` / `**
       to `~/.claude-backups/<timestamp>/plugins`. Do it with no Claude session running, because sessions
       load plugins. The harness already sets `enabledPlugins: {}`.
 - [ ] Decide whether to clear `~/.codex/plugins` too (not requested yet).
-- [ ] Install the harness: `dot claude clean --dry-run` → `dot claude clean`, then
-      `dot codex clean --dry-run` → `dot codex`. Nothing from the harness is installed yet. The live
+- [ ] Install the harness: `dotfiles claude clean --dry-run` → `dotfiles claude clean`, then
+      `dotfiles codex clean --dry-run` → `dotfiles codex`. Nothing from the harness is installed yet. The live
       `~/.claude/settings.json` and `~/.codex/config.toml` will be backed up and replaced.
 - [ ] After install, trust the hooks in Codex `/hooks`, then check `/hooks`, `/agents`, `/skills` and
       the status line in both tools.

@@ -7,6 +7,9 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+/** systemMessage shown to the user when this check allows the call. */
+export const PASS = "uv preference: no pip call to redirect";
+
 const PIP = /(^|[;&|\s(])(pip3?|python3?\s+-m\s+pip)\s+(install|uninstall)(\s|$)/;
 const UV_PIP = /(^|[;&|\s(])uv\s+pip\s/;
 

@@ -4,7 +4,7 @@ Documents [`keybindings.json`](keybindings.json). JSON has no comments, so the n
 
 `keybindings.json` is installed as `~/.claude/keybindings.json` (see [`harness.toml`](harness.toml)).
 Claude Code reads it on change, without a restart. `/keybindings` opens the installed copy. A change
-made there shows as `drifted` and is replaced on the next `dot claude apply`, so make changes here.
+made there shows as `drifted` and is replaced on the next `dotfiles claude apply`, so make changes here.
 
 The file adds bindings on top of Claude Code's defaults. A default stays active unless the file sets
 its key to `null`. Reference: <https://code.claude.com/docs/en/keybindings> (read 2026-11-29, Claude

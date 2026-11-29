@@ -1,7 +1,7 @@
 # Image of the Claude Code user directory (~/.claude, or $CLAUDE_CONFIG_DIR when set).
 #
-# `dot claude apply` makes every [[entries]] item exist in the target exactly as declared.
-# `dot claude clean` also moves every other top-level item to ~/.claude-backups/<timestamp>/,
+# `dotfiles claude apply` makes every [[entries]] item exist in the target exactly as declared.
+# `dotfiles claude clean` also moves every other top-level item to ~/.claude-backups/<timestamp>/,
 # except the Claude Code runtime state listed in [runtime].keep.
 # Nothing outside this file is allowed to change Claude's behavior from the user directory.
 #
@@ -43,10 +43,13 @@ name = "keybindings.json"
 source = "ai/harnesses/claude/keybindings.json"
 mode = "copy"
 
+# One link per skill (~/.claude/skills/<skill>) inside a real folder, so anything Claude Code
+# adds there itself (such as claude.ai skills it syncs into skills/synced) never lands in this
+# checkout and is moved to the backup folder on install.
 [[entries]]
 name = "skills"
 source = "ai/shared/skills"
-mode = "link"
+mode = "children"
 
 [[entries]]
 name = "agents"

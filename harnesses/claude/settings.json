@@ -5,7 +5,10 @@
   "viewMode": "verbose",
   "verbose": true,
   "showThinkingSummaries": true,
+  "timeFormat": "12-hour",
   "model": "opus",
+  "outputStyle": "Concise",
+  "switchModelsOnFlag": false,
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "low"
@@ -24,6 +27,7 @@
   },
   "skillListingBudgetFraction": 0.06,
   "plansDirectory": "./docs/plans",
+  "enableWorkflows": true,
   "attribution": {
     "commit": "Co-Authored-By: Claude <noreply@anthropic.com>",
     "pr": "🤖 Generated with [Claude Code](https://claude.com/claude-code)"

@@ -7,7 +7,7 @@ may change Claude's behavior.
 Targets Claude Code **<!-- claude-code-version -->2.1.326<!-- /claude-code-version -->**, the version
 the vendored schemas in [`schemas/`](schemas) come from. Update it with `bun run sync:claude-schemas`.
 That command resolves the latest stable release (npm dist-tag `stable`), vendors the settings schema
-and the hook contract, and rewrites this version.
+the keybindings schema, and the hook contract, and rewrites this version.
 
 | Source | Installed as | Mode |
 |---|---|---|
@@ -38,10 +38,10 @@ without the external-import dialog.
 
 | Command | Effect |
 |---|---|
-| `dot claude status` | Report each entry as `ok`, `missing`, `conflict` or `drifted`; list `extra` entries and `foreign` files. Exit 1 when not in sync |
-| `dot claude apply` | Create or repair every entry. Anything in the way is moved to `~/.claude-backups/<timestamp>/` |
-| `dot claude clean` | `apply`, then move every top-level item that is neither an entry nor Claude runtime state (`[runtime].keep`) to the backup folder |
-| `dot install` | Also runs `dot claude apply` |
+| `dotfiles claude status` | Report each entry as `ok`, `missing`, `conflict` or `drifted`; list `extra` entries and `foreign` files. Exit 1 when not in sync |
+| `dotfiles claude apply` | Create or repair every entry. Anything in the way is moved to `~/.claude-backups/<timestamp>/` |
+| `dotfiles claude clean` | `apply`, then move every top-level item that is neither an entry nor Claude runtime state (`[runtime].keep`) to the backup folder |
+| `dotfiles install` | Also runs `dotfiles claude apply` |
 
 Add `--dry-run` to `apply` or `clean` to print the plan without changing anything.
 
@@ -175,7 +175,7 @@ the script rules are in the skill's
 ## Checks
 
 `bun run check` renders the settings, the Codex hooks and the Codex agents in check mode, then runs
-`tests/ai`. The tests validate `settings.json` against the vendored settings schema and check that
+`tests/ai`. The tests validate `settings.json` and `keybindings.json` against their vendored schemas and check that
 `hooks` and `permissions` equal their renders. They also run every Claude-bound hook through
 `run.mjs` in Git Bash (as Claude Code does on Windows) with the fixtures in
 `tests/ai/fixtures/hooks/`, and validate each input and output against the vendored hook contract.

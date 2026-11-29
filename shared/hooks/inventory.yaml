@@ -30,7 +30,7 @@ hooks:
   - id: no-poll-loops
     description: Deny sleep polling loops and watch -n.
     event: PreToolUse
-    matcher: { claude: Bash }
+    matcher: { claude: Bash, codex: Bash }
     timeout: 10
     status: Checking for sleep loops
 

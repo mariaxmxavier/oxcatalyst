@@ -21,7 +21,7 @@ An agent whose frontmatter `metadata.harnesses` leaves out a harness is meant to
 
 ## Steps
 
-1. Run `dot claude status` and `dot codex status`. Each reports managed entries as `ok`,
+1. Run `dotfiles claude status` and `dotfiles codex status`. Each reports managed entries as `ok`,
    `missing`, `conflict` or `drifted`, lists `extra` entries (behavior-changing files that are not
    part of the harness) and `foreign` files (untracked files inside a linked source; commit or
    delete them). Runtime state in `[runtime].keep` (auth, sessions, history, databases) is fine.
@@ -32,7 +32,7 @@ An agent whose frontmatter `metadata.harnesses` leaves out a harness is meant to
 3. For `missing`, `conflict` or `extra` entries, preview with `dot <harness> apply --dry-run` or
    `dot <harness> clean --dry-run`, then run it without the flag. Anything moved goes to
    `<home>-backups/<timestamp>/` beside the home: `~/.claude-backups/` or `$CODEX_HOME-backups/`.
-   Bare `dot codex` cleans; bare `dot claude` applies.
+   Bare `dotfiles codex` cleans; bare `dotfiles claude` applies.
 4. For a hook problem, find its id and harness binding in `ai/shared/hooks/inventory.yaml` (a
    `matcher` key per harness), then feed a sample event to that harness's adapter in
    `ai/harnesses/<harness>/hooks/` (both are `run.mjs <id>` at the time of writing):

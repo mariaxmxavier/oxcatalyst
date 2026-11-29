@@ -1,0 +1,1 @@
+{"command":"while ($true) { Start-Sleep 1 }","expect":"deny","harnesses":["codex"]}

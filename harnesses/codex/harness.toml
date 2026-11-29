@@ -45,6 +45,7 @@ keep = [
   "auth.json.lock",
   "auth.lock",
   "sessions",
+  "state",
   "history.jsonl",
   "state_*.sqlite",
   "state_*.sqlite-wal",
@@ -59,7 +60,8 @@ keep = [
   "version.json",
   "installation_id",
   # Codex runtime state observed in a live ~/.codex (Codex 0.169): databases, memories,
-  # threads, worktrees, sandbox, app-server, plugin/package caches and bundled system skills.
+  # threads, worktrees, sandbox, app-server and plugin/package caches. ~/.codex/skills is not kept:
+# skills come only from ai/shared/skills (linked into ~/.agents/skills).
   "*.sqlite",
   "*.sqlite-shm",
   "*.sqlite-wal",
@@ -78,7 +80,6 @@ keep = [
   "models_cache.json",
   "packages",
   "plugins",
-  "skills",
   "thread-writer-locks",
   "tui-thread-reference-capabilities",
   "worktrees",

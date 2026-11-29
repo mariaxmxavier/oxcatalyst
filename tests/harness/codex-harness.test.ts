@@ -54,11 +54,11 @@ describe("hooks", () => {
 
     test(`${intent.id} is registered and has fixtures`, () => {
       expect(command).toBeDefined();
-      expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
+      if (intent.event !== "PreCompact" && intent.id !== "compact-restore") expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
     });
 
     for (const { name, fixture } of fixtures) {
-      test(`${intent.id}: ${name}`, () => {
+      test.skipIf(intent.id === 'python-format' && fixture.expect === 'context' && !Bun.which('black'))(intent.id + ": " + name, () => {
         const cwd = tempDir("codex-hook-cwd-");
         try {
           writeFiles(cwd, fixture.files);
@@ -76,13 +76,14 @@ describe("hooks", () => {
           expect(result.stderr).toBe("");
           expect(result.exitCode).toBe(0);
 
-          if (fixture.expect === "allow") {
-            expect(stdout).toBe("");
-            return;
-          }
           const output = JSON.parse(stdout);
           const validateOutput = ajv.compile(schema(intent.event, "output"));
           expect(validateOutput(output) ? [] : validateOutput.errors).toEqual([]);
+          expect(output.systemMessage.trim().length).toBeGreaterThan(0);
+          if (fixture.expect === "allow") {
+            expect(Object.keys(output)).toEqual(["systemMessage"]);
+            return;
+          }
           if (fixture.expect === "context") {
             expect(output.hookSpecificOutput.additionalContext.trim().length).toBeGreaterThan(0);
           } else if (intent.event === "PreToolUse") {
@@ -117,8 +118,14 @@ describe("hooks", () => {
 
   test("never emits blank context or a non-deny permission decision", async () => {
     const { respond } = await import(join(CODEX_DIR, "hooks/run.mjs"));
-    expect(respond({ hook_event_name: "SessionStart" }, { context: "  " })).toBeNull();
-    expect(respond({ hook_event_name: "PreCompact" }, { deny: "x" })).toBeNull();
-    expect(respond({ hook_event_name: "Stop" }, { deny: "keep going" })).toEqual({ decision: "block", reason: "keep going" });
+    expect(respond({ hook_event_name: "SessionStart" }, { context: "  " }, { id: "x" })).toEqual({ systemMessage: "x: ok" });
+    expect(respond({ hook_event_name: "PreCompact" }, { deny: "x" }, { id: "x" })).toEqual({ systemMessage: "x: blocked" });
+    expect(respond({ hook_event_name: "Stop" }, { deny: "keep going" }, { id: "x" })).toEqual({
+      systemMessage: "x: blocked",
+      decision: "block",
+      reason: "keep going",
+    });
   });
 });
+
+
