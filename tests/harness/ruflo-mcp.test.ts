@@ -11,7 +11,12 @@ const MCP_DIR = join(ROOT, "ai/shared/mcp/ruflo");
 describe("Ruflo MCP launcher", () => {
   test("uses the pinned npm release, through the shell only on Windows", () => {
     const args = ["-y", `ruflo@${RUFLO_VERSION}`, "mcp", "start"];
-    expect(rufloCommand({}, "win32")).toEqual({ command: "npx", args, shell: true });
+    // On Windows the whole command goes to the shell as one string: args with shell set trigger DEP0190.
+    expect(rufloCommand({}, "win32")).toEqual({
+      command: `npx -y ruflo@${RUFLO_VERSION} mcp start`,
+      args: [],
+      shell: true,
+    });
     expect(rufloCommand({}, "linux")).toEqual({ command: "npx", args, shell: false });
     expect(RUFLO_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });

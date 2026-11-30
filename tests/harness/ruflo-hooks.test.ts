@@ -18,7 +18,8 @@ writeFileSync(
     'import { readFileSync } from "node:fs";',
     'const [, , , sub] = process.argv;',
     'const event = JSON.parse(readFileSync(0, "utf8") || "{}");',
-    'const mode = process.env.STUB_MODE;',
+    'const modes = JSON.parse(process.env.STUB_MODES || "{}");',
+    'const mode = sub in modes ? modes[sub] : process.env.STUB_MODE;',
     'if (mode === "deny") { process.stderr.write("blocked by rule\\n"); process.exit(2); }',
     'if (mode === "context") {',
     '  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${sub} saw ${event.tool_input?.command}` } }) + "\\n");',
@@ -32,6 +33,8 @@ writeFileSync(
 );
 const event = { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "ls" } };
 const stub = (mode: string) => ({ XAVIER_RUFLO_CLI: STUB, STUB_MODE: mode });
+/** A stub run where each subcommand gets its own mode, so one run can mix a deny with allows. */
+const stubByCommand = (modes: Record<string, string>) => ({ XAVIER_RUFLO_CLI: STUB, STUB_MODES: JSON.stringify(modes) });
 
 describe("Ruflo hook runtime resolver", () => {
   test("falls back to the pinned npx release when XAVIER_RUFLO_CLI is unset", () => {
@@ -95,6 +98,39 @@ describe("Ruflo hook runner", () => {
     const absent = { XAVIER_RUFLO_CLI: join(dir, "missing.mjs") };
     expect(await runRufloHooks(["route"], event, { budgetMs: 5000, env: absent })).toBeNull();
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  test("a multi-subcommand run joins the context of each subcommand in order", async () => {
+    const modes = { "compact-auto": "context", "session-end": "context" };
+    expect(await runRufloHooks(["compact-auto", "session-end"], event, { budgetMs: 5000, env: stubByCommand(modes) })).toEqual({
+      context: "compact-auto saw ls\nsession-end saw ls",
+    });
+  });
+
+  test("a deny in the first subcommand stops the run before the second subcommand", async () => {
+    const modes = { "compact-auto": "deny", "session-end": "context" };
+    expect(await runRufloHooks(["compact-auto", "session-end"], event, { budgetMs: 5000, env: stubByCommand(modes) })).toEqual({
+      deny: "blocked by rule",
+    });
+  });
+
+  test("a deny in the second subcommand is reported after the first subcommand ran", async () => {
+    const modes = { "compact-auto": "context", "session-end": "deny" };
+    expect(await runRufloHooks(["compact-auto", "session-end"], event, { budgetMs: 5000, env: stubByCommand(modes) })).toEqual({
+      deny: "blocked by rule",
+    });
+  });
+
+  test("the allow path of a multi-subcommand run is an allow when both subcommands exit 0 with no output", async () => {
+    const modes = { "compact-auto": "", "session-end": "" };
+    expect(await runRufloHooks(["compact-auto", "session-end"], event, { budgetMs: 5000, env: stubByCommand(modes) })).toBeNull();
+  });
+
+  test("subcommands share one budget: a hang in the first leaves nothing for the second", async () => {
+    const started = Date.now();
+    const modes = { "compact-auto": "hang", "session-end": "context" };
+    expect(await runRufloHooks(["compact-auto", "session-end"], event, { budgetMs: 400, env: stubByCommand(modes) })).toBeNull();
+    expect(Date.now() - started).toBeLessThan(4000);
   });
 });
 

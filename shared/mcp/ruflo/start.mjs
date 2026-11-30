@@ -13,12 +13,10 @@ export const RUFLO_VERSION = "3.80.12";
 export function rufloCommand(env = process.env, platform = process.platform) {
   const cli = env.XAVIER_RUFLO_CLI;
   if (cli) return { command: process.execPath, args: [cli, "mcp", "start"], shell: false };
-  // npx is a .cmd shim on Windows, which spawn can only run through the shell.
-  return {
-    command: "npx",
-    args: ["-y", `ruflo@${RUFLO_VERSION}`, "mcp", "start"],
-    shell: platform === "win32",
-  };
+  // npx is a .cmd shim on Windows, which spawn can only run through the shell. The shell gets the
+  // whole command as one string: passing args with shell set makes Node print DEP0190 on stderr.
+  if (platform === "win32") return { command: `npx -y ruflo@${RUFLO_VERSION} mcp start`, args: [], shell: true };
+  return { command: "npx", args: ["-y", `ruflo@${RUFLO_VERSION}`, "mcp", "start"], shell: false };
 }
 
 /** Starts the server and mirrors its exit code. */
