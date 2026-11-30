@@ -95,7 +95,7 @@ function posixShell() {
 
 /**
  * Run a registered hook handler the way its harness does on this platform: Claude runs `command`
- * in Git Bash (bash elsewhere); Codex runs `commandWindows` in cmd.exe on Windows and `command` in
+ * in Git Bash (bash elsewhere); Codex runs `commandWindows` in PowerShell on Windows and `command` in
  * a POSIX shell elsewhere.
  */
 export function runHook(
@@ -103,12 +103,11 @@ export function runHook(
   options: { cwd: string; env: Record<string, string | undefined>; stdin: string },
 ) {
   const windowsCmd = process.platform === "win32" && handler.commandWindows;
-  const argv = windowsCmd ? ["cmd.exe", "/d", "/s", "/c", `"${handler.commandWindows}"`] : [posixShell(), "-c", handler.command];
+  const argv = windowsCmd ? ["powershell.exe", "-NoProfile", "-Command", handler.commandWindows!] : [posixShell(), "-c", handler.command];
   const result = Bun.spawnSync(argv, {
     cwd: options.cwd,
     env: options.env,
     stdin: new TextEncoder().encode(options.stdin),
-    ...(windowsCmd ? { windowsVerbatimArguments: true } : {}),
   } as any);
   return { stdout: result.stdout.toString().trim(), stderr: result.stderr.toString(), exitCode: result.exitCode };
 }

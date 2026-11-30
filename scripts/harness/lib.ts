@@ -121,9 +121,9 @@ export const CODEX_SCHEMAS = join(CODEX_DIR, "schemas");
 export const codexHookCommand = (id: string) =>
   `node -e "require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'${id}'],{stdio:'inherit'})" || true`;
 
-/** cmd.exe command for a Codex hook on Windows; exits 0 when node is missing or fails. */
+/** Run cmd syntax through PowerShell's native-command invocation on Windows. */
 export const codexHookCommandWindows = (id: string) =>
-  `if defined CODEX_HOME (node "%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs" ${id}) else (node "%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs" ${id}) & if errorlevel 1 exit /b 0`;
+  `cmd /c 'if defined CODEX_HOME (node "%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs" ${id}) else (node "%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs" ${id}) & if errorlevel 1 exit /b 0'`;
 
 /** The whole of ai/harnesses/codex/hooks.json. */
 export function renderCodexHooks(hooks: HookIntent[]) {
