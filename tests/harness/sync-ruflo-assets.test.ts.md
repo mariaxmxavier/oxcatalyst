@@ -12,5 +12,7 @@ Checks `scripts/harness/sync-ruflo-assets.ts`: `--check` passes on the committed
 output, fails when a vendored file is modified or an unexpected file appears, and the committed
 output contains no machine paths or secrets. A fresh sync reproduces the committed manifest when the
 pinned upstream checkout is present. The prefix and reference tests check that every committed item
-carries the prefix, that no name collides with ai/shared/agents or ai/shared/skills, and that every
-relative link inside the item folders resolves, apart from known upstream placeholders.
+carries the prefix, that no name collides with ai/shared/agents, ai/shared/commands or ai/shared/skills,
+that every relative link inside the item folders resolves, apart from known upstream placeholders, and
+that every xavier- name cited in a code span, a quoted string or a slash command resolves to a vendored
+agent, command, skill or file.

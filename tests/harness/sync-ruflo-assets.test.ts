@@ -27,6 +27,14 @@ const output = (result: { stdout: Uint8Array; stderr: Uint8Array }) =>
   `${Buffer.from(result.stdout)}${Buffer.from(result.stderr)}`;
 const SLOW = 180_000;
 const scratch = () => mkdtempSync(join(tmpdir(), "ruflo-assets-"));
+/** The `name:` value inside a Markdown frontmatter block, or undefined. */
+const frontmatterName = (text: string): string | undefined => {
+  const end = text.startsWith("---\n") ? text.indexOf("\n---", 4) : -1;
+  if (end < 0) return undefined;
+  return /^name:\s*["']?([^"'\n]+?)["']?\s*$/m.exec(text.slice(0, end))?.[1];
+};
+/** A xavier- name cited in a code span, a double-quoted string or as a slash command (group 1, 2 or 3). */
+const NAME_REFERENCE = /`(xavier-[a-z][a-z0-9-]*)`|"(xavier-[a-z][a-z0-9-]*)"|(?:^|[\s(`])\/(xavier-[a-z][a-z0-9-]*)/gm;
 
 describe("user-visible rename", () => {
   test("renames display words and keeps identifiers, URLs and package specs", () => {
@@ -283,6 +291,13 @@ describe("committed item names", () => {
       if (name) shared.add(name);
       shared.add(file.replace(/\.md$/, ""));
     }
+    const commandsDir = join(ROOT, "ai/shared/commands");
+    for (const rel of walkFiles(commandsDir).filter((rel) => rel.endsWith(".md") && rel !== "index.md")) {
+      const text = readFileSync(join(commandsDir, rel), "utf8");
+      shared.add(posix.basename(rel, ".md"));
+      const name = frontmatterName(text);
+      if (name) shared.add(name);
+    }
     for (const dir of readdirSync(join(ROOT, "ai/shared/skills"), { withFileTypes: true })) {
       if (dir.isDirectory()) shared.add(dir.name);
     }
@@ -326,5 +341,29 @@ describe("committed item names", () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  test("every xavier- name that a vendored item cites in code, quotes or as a slash command resolves to a vendored item or file", () => {
+    const managed = walkFiles(OUT_DIR).filter(
+      (rel) => /^(agents|commands|skills|helpers)\//.test(rel) && rel.endsWith(".md"),
+    );
+    const known = new Set<string>();
+    for (const rel of managed) {
+      const text = readFileSync(join(OUT_DIR, rel), "utf8");
+      known.add(posix.basename(rel, ".md"));
+      const name = frontmatterName(text);
+      if (name) known.add(name);
+      const folder = /^skills\/([^/]+)\/SKILL\.md$/.exec(rel)?.[1];
+      if (folder) known.add(folder);
+    }
+    const unresolved: string[] = [];
+    for (const rel of managed) {
+      const text = readFileSync(join(OUT_DIR, rel), "utf8");
+      for (const match of text.matchAll(NAME_REFERENCE)) {
+        const name = match[1] ?? match[2] ?? match[3];
+        if (!known.has(name)) unresolved.push(`${rel} -> ${name}`);
+      }
+    }
+    expect(unresolved).toEqual([]);
   });
 });
