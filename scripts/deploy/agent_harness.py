@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import filecmp
 import fnmatch
+import json
 import os
 from pathlib import Path
 from string import Template
@@ -225,7 +226,7 @@ def is_reparse_point(path):
     return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
 
 
-def entry_status(entry):
+def entry_status(entry, harness=None):
     path = entry.destination
     if blocked_parent(path, entry.boundary):
         return "conflict"
@@ -233,6 +234,17 @@ def entry_status(entry):
         if path.is_symlink() and path.resolve() == entry.source:
             return "ok"
     elif path.is_file() and not path.is_symlink():
+        if harness and harness.id == "codex" and entry.name == "config.toml":
+            try:
+                expected = entry.source.read_text(encoding="utf-8")
+                expected += codex_hook_state_text(codex_hook_state(harness, entry))
+                return (
+                    "ok"
+                    if path.read_text(encoding="utf-8") == expected
+                    else "drifted"
+                )
+            except (OSError, UnicodeDecodeError):
+                return "drifted"
         return "ok" if filecmp.cmp(path, entry.source, shallow=False) else "drifted"
     return "conflict" if os.path.lexists(path) else "missing"
 
@@ -295,7 +307,10 @@ def foreign_files(harness):
 
 
 def report(harness):
-    rows = [(entry_status(e), e.name, f"{e.mode} {e.source}") for e in harness.entries]
+    rows = [
+        (entry_status(e, harness), e.name, f"{e.mode} {e.source}")
+        for e in harness.entries
+    ]
     rows += [("extra", name, "not part of the harness") for name in extras(harness)]
     rows += [("extra", str(path), "not part of the harness") for path, _ in container_extras(harness)]
     rows += [("foreign", path, "untracked file inside a linked source") for path in foreign_files(harness)]
@@ -325,14 +340,95 @@ class Backup:
             os.replace(path, destination)
 
 
-def install_entry(entry, path):
+def install_entry(entry, path, preserved_hook_state=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     if entry.mode == "link":
         path.symlink_to(entry.source, target_is_directory=entry.source.is_dir())
         return
     staging = path.with_name(f".{path.name}.{uuid4().hex[:8]}.tmp")
     shutil.copyfile(entry.source, staging)
+    append_codex_hook_state(staging, preserved_hook_state or {})
     os.replace(staging, path)
+
+
+def codex_hook_state(harness, entry):
+    """Return Codex-owned hook state to preserve while replacing its managed config copy.
+
+    Codex stores hook trust hashes in ``config.toml``. Carrying those exact values forward keeps
+    previously reviewed hooks trusted; Codex still rejects them if the hook definition changed.
+    """
+    if (
+        harness.id != "codex"
+        or entry.name != "config.toml"
+        or not entry.destination.is_file()
+        or entry.destination.is_symlink()
+    ):
+        return {}
+    try:
+        current = tomllib.loads(entry.destination.read_text(encoding="utf-8"))
+        source_text = entry.source.read_text(encoding="utf-8")
+        source = tomllib.loads(source_text)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return {}
+    current_hooks = current.get("hooks", {})
+    source_hooks = source.get("hooks", {})
+    if "hooks" in source and not isinstance(source_hooks, dict):
+        return {}
+    current_state = (
+        current_hooks.get("state", {}) if isinstance(current_hooks, dict) else {}
+    )
+    source_state = (
+        source_hooks.get("state", {}) if isinstance(source_hooks, dict) else {}
+    )
+    if not isinstance(current_state, dict) or not isinstance(source_state, dict):
+        return {}
+
+    preserved = {}
+    for key, state in current_state.items():
+        if (
+            key in source_state
+            or not isinstance(key, str)
+            or not isinstance(state, dict)
+        ):
+            continue
+        fields = {}
+        for name in ("trusted_hash", "trusted_content_hash"):
+            if isinstance(state.get(name), str):
+                fields[name] = state[name]
+        if isinstance(state.get("enabled"), bool):
+            fields["enabled"] = state["enabled"]
+        if fields:
+            preserved[key] = fields
+    try:
+        tomllib.loads(source_text + codex_hook_state_text(preserved))
+    except tomllib.TOMLDecodeError:
+        return {}
+    return preserved
+
+
+def codex_hook_state_text(state):
+    """Render existing Codex hook state as TOML tables."""
+    if not state:
+        return ""
+    lines = [""]
+    for key, fields in state.items():
+        lines.append(f"[hooks.state.{json.dumps(key, ensure_ascii=False)}]")
+        for name, value in fields.items():
+            rendered = (
+                json.dumps(value, ensure_ascii=False)
+                if isinstance(value, str)
+                else str(value).lower()
+            )
+            lines.append(f"{name} = {rendered}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def append_codex_hook_state(path, state):
+    """Append existing Codex hook state without creating trust for new hook definitions."""
+    if state:
+        with path.open("a", encoding="utf-8", newline="") as config:
+            config.write(codex_hook_state_text(state))
 
 
 def apply(harness, dry_run=False, clean=False, log=print_event):
@@ -355,15 +451,20 @@ def apply(harness, dry_run=False, clean=False, log=print_event):
             parent_archive = parent_conflict.relative_to(entry.boundary)
             backup.move(parent_conflict, parent_archive)
             changed += 1
-        status = "missing" if parent_conflict is not None and dry_run else entry_status(entry)
+        status = (
+            "missing"
+            if parent_conflict is not None and dry_run
+            else entry_status(entry, harness)
+        )
         if status == "ok":
             log("ok", entry.name, str(entry.source))
             continue
+        preserved_hook_state = codex_hook_state(harness, entry)
         if status in ("conflict", "drifted"):
             backup.move(path, entry.archive_name)
         log(entry.mode, entry.name, str(entry.source))
         if not dry_run:
-            install_entry(entry, path)
+            install_entry(entry, path, preserved_hook_state)
         changed += 1
     if clean:
         for name in extras(harness):

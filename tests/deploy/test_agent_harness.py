@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -52,14 +53,27 @@ class AgentHarnessTests(unittest.TestCase):
             'manifest = "harness/harness.toml"\nplatforms = ["windows","linux","macos"]\n',
             encoding="utf-8",
         )
-        self.env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        self.env = {
+            k: v for k, v in os.environ.items()
+            if k not in ("CLAUDE_CONFIG_DIR", "CODEX_HOME")
+        }
         self.env.update(HOME=str(self.home), USERPROFILE=str(self.home))
         self.target = self.home / ".claude"
 
     def invoke(self, *args, root=None):
         return subprocess.run(
-            [sys.executable, str(CLI), "--source", str(root or self.root), "claude", *args],
-            env=self.env, capture_output=True, text=True, check=False,
+            [
+                sys.executable,
+                str(CLI),
+                "--source",
+                str(root or self.root),
+                "codex" if "CODEX_HOME" in self.env else "claude",
+                *args,
+            ],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
         )
 
     def backups(self):
@@ -213,6 +227,106 @@ class AgentHarnessTests(unittest.TestCase):
             MANIFEST.replace('source = "shared/skills"\nmode = "link"\n', 'source = "shared/skills"\n' + mode),
             encoding="utf-8",
         )
+
+    def use_codex_home(self):
+        """Configure the fixture as a Codex harness with config.toml as its copied entry."""
+        self.env["CODEX_HOME"] = str(self.home / ".codex")
+        self.target = self.home / ".codex"
+        links = self.root / "links.toml"
+        links.write_text(
+            links.read_text(encoding="utf-8").replace('id = "claude"', 'id = "codex"'),
+            encoding="utf-8",
+        )
+        manifest = self.root / "harness/harness.toml"
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8").replace(
+                'name = "settings.json"', 'name = "config.toml"'
+            ),
+            encoding="utf-8",
+        )
+
+    def test_codex_apply_preserves_existing_hook_trust_hashes(self):
+        """Replacing managed config preserves prior hashes but does not add new trust."""
+        self.use_codex_home()
+        source = self.root / "harness/settings.json"
+        source.write_text(
+            'model = "managed"\n[features]\nhooks = true\n', encoding="utf-8"
+        )
+        first_key = "file:C:\\Users\\test\\.codex\\hooks.json:pre_tool_use:0:0"
+        second_key = "file:C:\\Users\\test\\.codex\\hooks.json:user_prompt_submit:0:0"
+        old_config = (
+            'model = "custom"\n'
+            f"[hooks.state.{json.dumps(first_key)}]\n"
+            'trusted_hash = "sha256:reviewed-one"\n'
+            "enabled = false\n"
+            f"[hooks.state.{json.dumps(second_key)}]\n"
+            'trusted_hash = "sha256:reviewed-two"\n'
+        )
+        self.target.mkdir()
+        (self.target / "config.toml").write_text(old_config, encoding="utf-8")
+
+        result = self.invoke("apply")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        installed = tomllib.loads(
+            (self.target / "config.toml").read_text(encoding="utf-8")
+        )
+        state = installed["hooks"]["state"]
+        self.assertEqual(
+            state[first_key]["trusted_hash"], "sha256:reviewed-one"
+        )
+        self.assertEqual(state[first_key]["enabled"], False)
+        self.assertEqual(
+            state[second_key]["trusted_hash"], "sha256:reviewed-two"
+        )
+        self.assertEqual(set(state), {first_key, second_key})
+        self.assertEqual(self.invoke("status").returncode, 0)
+        backups = sorted((self.home / ".codex-backups").glob("*/*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(self.invoke("apply").returncode, 0)
+        self.assertEqual(
+            sorted((self.home / ".codex-backups").glob("*/*")), backups
+        )
+
+    def test_codex_apply_does_not_create_hook_trust_for_new_config(self):
+        """Applying config with no old hook state does not mark any hook trusted."""
+        self.use_codex_home()
+        source = self.root / "harness/settings.json"
+        source.write_text(
+            'model = "managed"\n[features]\nhooks = true\n', encoding="utf-8"
+        )
+        self.target.mkdir()
+        (self.target / "config.toml").write_text('model = "custom"\n', encoding="utf-8")
+
+        result = self.invoke("apply")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        installed = tomllib.loads(
+            (self.target / "config.toml").read_text(encoding="utf-8")
+        )
+        self.assertNotIn("hooks", installed)
+
+    def test_codex_apply_skips_trust_merge_for_inline_hooks_table(self):
+        """An inline hooks table cannot be extended with state sub-tables."""
+        self.use_codex_home()
+        source = self.root / "harness/settings.json"
+        source.write_text('hooks = { enabled = true }\n', encoding="utf-8")
+        old_config = (
+            'model = "custom"\n'
+            '[hooks.state."prior-hook"]\n'
+            'trusted_hash = "sha256:reviewed"\n'
+        )
+        self.target.mkdir()
+        (self.target / "config.toml").write_text(old_config, encoding="utf-8")
+
+        result = self.invoke("apply")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        installed = tomllib.loads(
+            (self.target / "config.toml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(installed["hooks"], {"enabled": True})
+        self.assertNotIn("state", installed["hooks"])
 
     def backed_up(self):
         folder = self.home / ".claude-backups"
