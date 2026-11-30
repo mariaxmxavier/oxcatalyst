@@ -85,6 +85,12 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" no-poll-loops",
             "timeout": 10,
             "statusMessage": "Checking for sleep loops"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-pre-bash",
+            "timeout": 10,
+            "statusMessage": "Checking Bash with Ruflo"
           }
         ]
       }
@@ -103,6 +109,12 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" desktop-notify-stop",
             "timeout": 10,
             "statusMessage": "Running desktop-notify-stop"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-auto-memory-sync",
+            "timeout": 10,
+            "statusMessage": "Syncing Ruflo auto-memory"
           }
         ]
       }
@@ -128,6 +140,17 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" mermaid-validate",
             "timeout": 20,
             "statusMessage": "Checking Mermaid diagrams"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-post-edit",
+            "timeout": 10,
+            "statusMessage": "Running Ruflo post-edit"
           }
         ]
       }
@@ -156,6 +179,22 @@
             "statusMessage": "Restoring compaction snapshot"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-session-restore",
+            "timeout": 15,
+            "statusMessage": "Restoring Ruflo session"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-auto-memory-import",
+            "timeout": 8,
+            "statusMessage": "Importing Ruflo auto-memory"
+          }
+        ]
       }
     ],
     "PreCompact": [
@@ -168,6 +207,28 @@
             "statusMessage": "Saving compaction snapshot"
           }
         ]
+      },
+      {
+        "matcher": "manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-compact-manual",
+            "timeout": 10,
+            "statusMessage": "Saving Ruflo compaction state"
+          }
+        ]
+      },
+      {
+        "matcher": "auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-compact-auto",
+            "timeout": 10,
+            "statusMessage": "Saving Ruflo compaction state"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -178,6 +239,12 @@
             "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" mermaid-prompt",
             "timeout": 5,
             "statusMessage": "Checking for diagram requests"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" ruflo-route",
+            "timeout": 10,
+            "statusMessage": "Routing prompt with Ruflo"
           }
         ]
       }

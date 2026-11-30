@@ -4,7 +4,7 @@
  * AGENTS.md from the one shared operating manual.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLAUDE_DIR, CODEX_DIR, ROOT } from "../../scripts/harness/lib.ts";
 
@@ -31,6 +31,40 @@ for (const [harness, entries] of Object.entries(manifests)) {
     });
   });
 }
+
+describe("codex parity", () => {
+  test("skills are child links into ~/.agents/skills, and the generated agents folder is linked", () => {
+    expect(manifests.codex.find((entry) => entry.name === "skills")).toMatchObject({
+      source: "ai/shared/skills",
+      mode: "children",
+      target: "${HOME}/.agents/skills",
+    });
+    expect(manifests.codex.find((entry) => entry.name === "agents/dotfiles")).toMatchObject({
+      source: "ai/harnesses/codex/agents",
+      mode: "link",
+    });
+  });
+
+  test("every shared skill folder has a SKILL.md named after the folder, so the children link reaches it", () => {
+    const skillsDir = join(ROOT, "ai/shared/skills");
+    const folders = readdirSync(skillsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    expect(folders.length).toBeGreaterThan(0);
+    const names: string[] = [];
+    const problems: string[] = [];
+    for (const folder of folders) {
+      const skill = join(skillsDir, folder.name, "SKILL.md");
+      if (!existsSync(skill)) {
+        problems.push(`${folder.name}: no SKILL.md`);
+        continue;
+      }
+      const match = /^name:\s*(\S+)\s*$/m.exec(readFileSync(skill, "utf8"));
+      if (match?.[1] !== folder.name) problems.push(`${folder.name}: frontmatter name is ${match?.[1] ?? "missing"}`);
+      names.push(folder.name);
+    }
+    expect(problems).toEqual([]);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  });
+});
 
 test("every harness links AGENTS.md to the shared operating manual", () => {
   for (const entries of Object.values(manifests)) {

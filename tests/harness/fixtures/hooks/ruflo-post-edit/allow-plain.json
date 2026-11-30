@@ -1,0 +1,11 @@
+{
+  "input": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "notes.txt",
+      "content": "plain"
+    }
+  },
+  "expect": "allow"
+}
+

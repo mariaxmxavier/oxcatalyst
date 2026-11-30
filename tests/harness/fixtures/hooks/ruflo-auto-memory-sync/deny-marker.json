@@ -1,0 +1,8 @@
+{
+  "input": {
+    "stop_hook_active": false,
+    "transcript_path": "ruflo-block.jsonl"
+  },
+  "expect": "deny"
+}
+

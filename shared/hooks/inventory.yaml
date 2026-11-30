@@ -103,3 +103,59 @@ hooks:
     matcher: { claude: "", codex: "" }
     timeout: 5
     status: Checking for diagram requests
+
+  - id: ruflo-pre-bash
+    description: "Run Ruflo's pre-bash gate on Bash commands; exit 2 denies the call."
+    event: PreToolUse
+    matcher: { claude: Bash, codex: Bash }
+    timeout: 10
+    status: Checking Bash with Ruflo
+
+  - id: ruflo-post-edit
+    description: "Run Ruflo's post-edit hook on files a file-edit tool just wrote."
+    event: PostToolUse
+    matcher: { claude: Write|Edit|MultiEdit, codex: apply_patch }
+    timeout: 10
+    status: Running Ruflo post-edit
+
+  - id: ruflo-compact-manual
+    description: "Run Ruflo's manual-compaction hook, then session-end, before a manual compact."
+    event: PreCompact
+    matcher: { claude: manual, codex: manual }
+    timeout: 10
+    status: Saving Ruflo compaction state
+
+  - id: ruflo-compact-auto
+    description: "Run Ruflo's auto-compaction hook, then session-end, before an automatic compact."
+    event: PreCompact
+    matcher: { claude: auto, codex: auto }
+    timeout: 10
+    status: Saving Ruflo compaction state
+
+  - id: ruflo-route
+    description: "Run Ruflo's route hook on each prompt and add its routing context."
+    event: UserPromptSubmit
+    matcher: { claude: "", codex: "" }
+    timeout: 10
+    status: Routing prompt with Ruflo
+
+  - id: ruflo-session-restore
+    description: "Run Ruflo's session-restore hook and add the restored session context."
+    event: SessionStart
+    matcher: { claude: "", codex: "" }
+    timeout: 15
+    status: Restoring Ruflo session
+
+  - id: ruflo-auto-memory-import
+    description: Import Claude auto-memory at session start through the Ruflo runtime.
+    event: SessionStart
+    matcher: { claude: "", codex: "" }
+    timeout: 8
+    status: Importing Ruflo auto-memory
+
+  - id: ruflo-auto-memory-sync
+    description: Sync Claude auto-memory through the Ruflo runtime when a response finishes.
+    event: Stop
+    matcher: { claude: "", codex: "" }
+    timeout: 10
+    status: Syncing Ruflo auto-memory
