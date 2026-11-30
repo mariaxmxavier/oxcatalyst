@@ -19,3 +19,4 @@ Bun tests for the agent harnesses.
 * [python-hooks.test.ts](python-hooks.test.ts.md) - Bun tests for python hooks.
 * [statusline.test.ts](statusline.test.ts.md) - Tests for the Claude Code status line (ai/harnesses/claude/statusline).
 * [schema-sync.test.ts](schema-sync.test.ts.md) - Tests schema staging and preservation of non-generated files.
+* [sync-ruflo-assets.test.ts](sync-ruflo-assets.test.ts.md) - Tests the Ruflo asset sync: the Xavier rename of display words only, machine path and secret guards, OKF frontmatter for vendored Markdown, --check passing on the committed output and failing on modified or unexpected files, and the manifest with no timestamps.
