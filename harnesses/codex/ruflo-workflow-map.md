@@ -9,7 +9,7 @@ timestamp: 2026-11-29T00:00:00Z
 # Ruflo swarm, hive-mind and SPARC on Claude and Codex
 
 This is the map from the Ruflo command docs in
-[`ai/shared/ruflo/commands/`](../shared/ruflo/commands/index.md) (the `swarm`, `hive-mind` and
+[`ai/shared/ruflo/commands/`](../../shared/ruflo/commands/index.md) (the `swarm`, `hive-mind` and
 `sparc` groups) to two harness bindings: a Claude workflow script and a Codex prompt. Claude workflows
 live in [`ai/harnesses/claude/workflows/`](../claude/workflows/index.md). Codex prompts live in
 [`prompts/`](prompts/index.md). The Claude workflow standard is in the harness-authoring skill,
@@ -32,8 +32,10 @@ workflow, it loses:
   prompt relies on the model to follow the stop instruction;
 - independent voters and verifiers: the hive-mind passes and the verification steps are passes of one
   model, not separate agents;
-- per-agent tool limits: a Codex custom agent has no tool allowlist and no read-only sandbox of its
-  own ([codex README](README.md)), so read-only is an instruction in the prompt.
+- per-agent tool limits: the workflow standard documents only the `schema` and `label` options of the
+  `agent` call, so read-only is an instruction in the Claude script too. A Codex custom agent has no
+  tool allowlist and no read-only sandbox of its own ([codex README](README.md)), so Codex cannot add
+  a tool-level limit.
 
 ## Command to binding map
 
@@ -49,8 +51,9 @@ workflow, it loses:
 | `sparc run sparc <task>` and the SPARC orchestrator (`sparc/xavier-sparc.md`) | `sparc-pipeline` | `prompts/sparc-pipeline.md` | Same five phases in order |
 | SPARC `tdd` mode (`sparc/xavier-tdd.md`) | `sparc-tdd` | `prompts/sparc-tdd.md` | Same red, green, refactor gates |
 
-The generic `swarm <objective>` command has no fixed strategy. Its `auto` selection (in
-`xavier-claude-flow-swarm.md`) is not mapped: the operator picks one of the six strategy workflows.
+The generic `swarm <objective>` command (`swarm/xavier-swarm.md`) names no default strategy, and no
+swarm command doc here describes an `auto` selection. The separate `automation/xavier-workflow-select.md`
+command is not mapped. The operator picks one of the six strategy workflows.
 
 ## Control-plane commands with no workflow
 
@@ -101,10 +104,11 @@ does not provide to Codex.
 2. **The nine Claude workflow scripts** (`ai/harnesses/claude/workflows/*.js`). They run only in the
    Claude Code workflow runtime. Codex has none, so each Codex prompt is a sequential approximation
    with the losses listed above.
-3. **Parallel specialist fan-out with per-role tool limits.** The read-only analyst role in
-   `swarm-analysis` relies on a Claude tool limit in the workflow. Codex custom agents have no tool
-   allowlist and no per-agent read-only sandbox ([codex README](README.md)), so this cannot be enforced
-   on Codex.
+3. **Read-only analysts enforced by a tool limit.** The analysts in `swarm-analysis` are read-only only
+   by instruction: the script's prompt says "do not edit files", and its `agent` calls pass no tool
+   allowlist. A Codex run has the same instruction-only control, and Codex custom agents have no tool
+   allowlist and no per-agent read-only sandbox ([codex README](README.md)), so a Codex run cannot
+   enforce read-only at the tool level.
 4. **MCP tool names used in the docs.** The Ruflo docs call tools as `mcp__claude-flow__*`, for example
    `swarm_init`, `agent_spawn`, `task_orchestrate` and `sparc_mode`. In this repository the Ruflo server
    is wired for Claude as `mcp__plugin_ruflo-mcp_ruflo__*`, and for Codex as the `ruflo` entry in
@@ -129,8 +133,8 @@ does not provide to Codex.
   Codex custom prompts are a different mechanism from the skills the repository shares, and the
   harness-authoring skill says Codex `/prompts` are not shared. A decision is needed on whether these
   prompts should become `ai/shared/skills` commands (`agents/openai.yaml` policy) instead.
-- The `ai/harnesses/claude/README.md` Workflows table needs a row for each of the nine workflows. The
-  scaffolder asks for it; this change did not edit that README.
+- The `ai/harnesses/claude/README.md` Workflows table already lists all nine workflows. A row for each
+  is present, so no README follow-up remains.
 - The workflows were not run in Claude Code. Discovery as `/swarm-development` and the others is
   unverified until `dotfiles install` and a live `/skills` check.
 - No test checks that this map agrees with the workflow and prompt files. The shape of each workflow is
