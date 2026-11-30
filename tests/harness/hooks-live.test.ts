@@ -95,13 +95,12 @@ describe("hooks on a created file", () => {
   test("okf-docs blocks until the created file is documented, then allows", () => {
     const blocked = call("Stop", "okf-docs", { stop_hook_active: false });
     expect(blocked.decision).toBe("block");
-    expect(blocked.reason).toContain("demo.py.md (missing)");
+    expect(blocked.reason).not.toContain("demo.py.md");
     expect(blocked.reason).toContain("index.md (missing)");
 
-    writeFileSync(join(cwd, "demo.py.md"), "---\ntype: Source File\ntitle: demo.py\ndescription: Demo.\nresource: /demo.py\n---\n");
-    writeFileSync(join(cwd, "index.md"), '---\nokf_version: "0.3"\n---\n\n# demo\n\n* [demo.py](demo.py.md) - Demo.\n');
+    writeFileSync(join(cwd, "index.md"), '---\nokf_version: "0.3"\n---\n\n# demo\n');
     const allowed = call("Stop", "okf-docs", { stop_hook_active: false });
-    expect(allowed).toEqual({ systemMessage: "okf-docs: every written file is documented" });
+    expect(allowed).toEqual({ systemMessage: "okf-docs: written Markdown concepts have OKF frontmatter and folders are indexed" });
   });
 
   test("compact-snapshot saves state that compact-restore brings back", () => {
