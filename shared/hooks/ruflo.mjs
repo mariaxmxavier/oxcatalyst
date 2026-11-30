@@ -27,8 +27,25 @@ export function rufloHookCommand(subcommand, env = process.env, platform = proce
   return { command: "npx", args: ["-y", `ruflo@${RUFLO_VERSION}`, "hooks", subcommand], shell: false };
 }
 
+/**
+ * Ends a timed-out run and everything it started. On Windows the shell runs the Ruflo command, so
+ * the shell is the direct child and the Ruflo process is its grandchild: killing only the direct
+ * child leaves the grandchild holding the output pipes. taskkill /T ends the whole tree by pid.
+ */
+function endTree(child, platform) {
+  if (platform === "win32" && child.pid) {
+    const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    killer.on("error", () => child.kill());
+  } else {
+    child.kill();
+  }
+  child.stdout.destroy();
+  child.stderr.destroy();
+  child.stdin.destroy();
+}
+
 /** Runs one command with the event on stdin. Resolves to { code, stdout, stderr } or null (fail open). */
-function runOnce(spec, event, cwd, env, timeoutMs) {
+export function runOnce(spec, event, cwd, env, timeoutMs, platform = process.platform) {
   return new Promise((resolve) => {
     let stdout = "";
     let stderr = "";
@@ -53,7 +70,7 @@ function runOnce(spec, event, cwd, env, timeoutMs) {
       return finish(null);
     }
     timer = setTimeout(() => {
-      child.kill();
+      endTree(child, platform);
       finish(null);
     }, timeoutMs);
     child.stdout.on("data", (chunk) => {
@@ -92,7 +109,7 @@ export async function runRufloHooks(subcommands, event, { budgetMs, env = proces
     const spec = rufloHookCommand(subcommand, env, platform);
     const remaining = deadline - Date.now();
     if (!spec || remaining <= 0) continue;
-    const result = await runOnce(spec, event, cwd, env, remaining);
+    const result = await runOnce(spec, event, cwd, env, remaining, platform);
     if (!result) continue;
     if (result.code === 2) return { deny: result.stderr.trim() || `ruflo ${subcommand}: blocked` };
     const context = result.code === 0 ? contextOf(result.stdout) : "";

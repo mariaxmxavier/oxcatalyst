@@ -5,7 +5,8 @@ export const meta = {
 
 // Claude workflow for Ruflo SPARC `tdd` mode. Runs as /sparc-tdd.
 // args: { behaviors: string[] }. Behaviors run one after another, because each cycle edits the same
-// code. A cycle stops the run when its test does not fail first or does not pass after the change.
+// code. A cycle stops the run when its test does not fail first, does not pass after the change, or
+// the suite is not green after the refactor.
 // Mapping: ai/harnesses/codex/ruflo-workflow-map.md.
 
 const behaviors = args?.behaviors ?? []
@@ -20,6 +21,11 @@ const RED = {
   properties: { testFile: { type: 'string' }, failing: { type: 'boolean' } },
 }
 const GREEN = {
+  type: 'object',
+  required: ['passing'],
+  properties: { passing: { type: 'boolean' } },
+}
+const REFACTOR = {
   type: 'object',
   required: ['passing'],
   properties: { passing: { type: 'boolean' } },
@@ -54,9 +60,14 @@ for (const behavior of behaviors) {
   phase('Refactor')
   const refactor = await agent(
     `Refactor the code for "${behavior}" with the tests green. Keep the public behavior and the test file unchanged. ` +
-      'Run the full test suite and report the result.',
-    { label: `refactor: ${behavior}` },
+      'Run the full test suite and report whether it passes.',
+    { label: `refactor: ${behavior}`, schema: REFACTOR },
   )
+  if (!refactor || !refactor.passing) {
+    cycles.push({ behavior, stopped: 'refactor', red, green, refactor })
+    log(`Stopped at refactor for "${behavior}": the suite is not green.`)
+    return cycles
+  }
   cycles.push({ behavior, red, green, refactor })
 }
 

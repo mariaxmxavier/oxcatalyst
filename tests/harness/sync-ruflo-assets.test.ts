@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, posix } from "node:path";
+import { dirname, join, posix } from "node:path";
 import {
   OUT_DIR,
   ROOT,
+  assertCleanUpstream,
   ensureOkfFrontmatter,
   guardOutput,
   itemName,
@@ -88,6 +89,101 @@ describe("pinned upstream", () => {
     const pinned = readPinned(join(ROOT, "ai/shared/ruflo/UPSTREAM.md"));
     expect(pinned.revision).toMatch(/^[0-9a-f]{40}$/);
     expect(pinned.version).toBe("3.80.12");
+  });
+});
+
+describe("upstream checkout state", () => {
+  /** A throwaway git repository whose files are committed, so the pinned HEAD is well defined. */
+  const gitRepo = (files: Record<string, string>, ignore = "") => {
+    const dir = scratch();
+    const git = (...args: string[]) => {
+      const result = Bun.spawnSync(
+        ["git", "-C", dir, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "-c", "commit.gpgsign=false", ...args],
+        { stdout: "pipe", stderr: "pipe" },
+      );
+      if (result.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${Buffer.from(result.stderr)}`);
+    };
+    git("init", "-q");
+    for (const [rel, text] of Object.entries({ ...files, ".gitignore": ignore })) {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true });
+      writeFileSync(join(dir, rel), text);
+    }
+    git("add", "-A");
+    git("commit", "-q", "-m", "pinned");
+    return { dir, git };
+  };
+  const SOURCE = { ".claude/agents/core/coder.md": "# Coder\n" };
+
+  test("a clean checkout is accepted", () => {
+    const { dir } = gitRepo(SOURCE);
+    try {
+      expect(() => assertCleanUpstream(dir)).not.toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("an untracked file under a vendored folder is refused and named", () => {
+    const { dir } = gitRepo(SOURCE);
+    try {
+      writeFileSync(join(dir, ".claude/agents/core/local.md"), "# Local\n");
+      expect(() => assertCleanUpstream(dir)).toThrow(/local\.md/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a modified tracked file under a vendored folder is refused", () => {
+    const { dir } = gitRepo(SOURCE);
+    try {
+      writeFileSync(join(dir, ".claude/agents/core/coder.md"), "# Edited\n");
+      expect(() => assertCleanUpstream(dir)).toThrow(/coder\.md/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("an ignored file under a vendored folder is refused, because the walk would vendor it", () => {
+    const { dir } = gitRepo(SOURCE, "*.local.md\n");
+    try {
+      writeFileSync(join(dir, ".claude/agents/core/secret.local.md"), "# Ignored\n");
+      expect(() => assertCleanUpstream(dir)).toThrow(/secret\.local\.md/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("an ignored build file in a plugin folder that the sync never reads does not block it", () => {
+    const { dir } = gitRepo({ ...SOURCE, "plugins/x/.claude-plugin/plugin.json": "{}\n" }, "dist/\n");
+    try {
+      mkdirSync(join(dir, "plugins/x/dist"), { recursive: true });
+      writeFileSync(join(dir, "plugins/x/dist/tui.mjs"), "// build output\n");
+      expect(() => assertCleanUpstream(dir)).not.toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("an untracked plugin manifest is refused, because the sync reads it", () => {
+    const { dir } = gitRepo(SOURCE);
+    try {
+      mkdirSync(join(dir, "plugins/y/.codex-plugin"), { recursive: true });
+      writeFileSync(join(dir, "plugins/y/.codex-plugin/plugin.json"), "{}\n");
+      expect(() => assertCleanUpstream(dir)).toThrow(/plugin\.json/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("changes outside the vendored folders do not block the sync", () => {
+    const { dir } = gitRepo({ ...SOURCE, "NOTES.txt": "scratch\n" });
+    try {
+      writeFileSync(join(dir, "NOTES.txt"), "edited\n");
+      writeFileSync(join(dir, "scratch-untracked.txt"), "untracked\n");
+      expect(() => assertCleanUpstream(dir)).not.toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

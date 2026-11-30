@@ -15,7 +15,8 @@
  *
  * --check with the source checkout present regenerates the output in memory and compares it with
  * the folder. Without the checkout it verifies the folder against manifest.json only and says so.
- * Nothing is written until every file has been generated.
+ * Nothing is written until every file has been generated. The upstream HEAD must equal the pin, and
+ * the checkout is refused when a file the sync reads is untracked, modified, deleted or ignored.
  */
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -104,6 +105,48 @@ function upstreamHead(dir: string): string {
   const result = spawnSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" });
   if (result.status !== 0) throw new Error(`cannot read the upstream revision in ${dir}: ${result.stderr.trim()}`);
   return result.stdout.trim();
+}
+
+/** Upstream folders that the sync reads from the working tree. */
+const VENDORED_SOURCES = [".claude", ".claude-plugin", ".codex-plugin", "plugins", "plugin"];
+
+/** Whether the sync reads an upstream file: the folders and manifests collectSources() picks up. */
+function isSourceFile(rel: string): boolean {
+  if (rel === ".claude/statusline.mjs") return true;
+  if (/^\.claude\/(agents|commands|skills|helpers)\//.test(rel)) return true;
+  return PLUGIN_MANIFEST.test(rel);
+}
+
+/**
+ * The sync reads the upstream working tree, not the pinned commit, so an untracked, modified,
+ * deleted or ignored file that the sync reads would be vendored under the pinned revision. Refuse
+ * such a checkout. Other changes, such as ignored build output in a plugin folder, do not affect
+ * the output and are allowed.
+ */
+export function assertCleanUpstream(dir: string): void {
+  const result = spawnSync(
+    "git",
+    ["-C", dir, "status", "--porcelain", "--ignored", "--untracked-files=all", "--", ...VENDORED_SOURCES],
+    { encoding: "utf8" },
+  );
+  if (result.status !== 0) throw new Error(`cannot read the upstream working tree in ${dir}: ${result.stderr.trim()}`);
+  const relevant: string[] = [];
+  for (const line of result.stdout.split("\n").filter(Boolean)) {
+    const path = line.slice(3).split(" -> ").pop()!.replace(/^"(.*)"$/, "$1");
+    if (!path.endsWith("/")) {
+      if (isSourceFile(path)) relevant.push(path);
+      continue;
+    }
+    // A collapsed directory (for example an ignored folder): inspect the files it holds.
+    const folder = path.slice(0, -1);
+    if (SKIPPED_NAMES.has(basename(folder))) continue;
+    for (const { rel } of walk(join(dir, folder), folder, false)) if (isSourceFile(rel)) relevant.push(rel);
+  }
+  if (relevant.length === 0) return;
+  throw new Error(
+    `upstream checkout ${dir} has uncommitted or ignored files the sync reads; ` +
+      `commit, move or remove them before syncing:\n${relevant.slice(0, 20).join("\n")}`,
+  );
 }
 
 /**
@@ -575,6 +618,7 @@ export function main(argv: string[]): number {
   if (head !== pinned.revision) {
     throw new Error(`upstream is at ${head}, UPSTREAM.md pins ${pinned.revision}; update the pin after validation`);
   }
+  assertCleanUpstream(upstream);
   const expected = buildOutput(upstream, pinned);
   if (!options.check) {
     write(outDir, expected);

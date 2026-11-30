@@ -63,12 +63,12 @@ call. Review and trust each new registration in Codex's `/hooks` view.
 | `mermaid-prompt` | UserPromptSubmit | any | Adds context to load `mermaid-graph` for diagram requests |
 | `ruflo-pre-bash` | PreToolUse | Bash | Runs Ruflo's pre-bash gate; denies the call when the gate exits 2 |
 | `ruflo-post-edit` | PostToolUse | `apply_patch` | Runs Ruflo's post-edit hook on files a patch just wrote |
-| `ruflo-compact-manual` | PreCompact | manual | Runs Ruflo's compaction hook, then session-end, before a manual compact |
-| `ruflo-compact-auto` | PreCompact | auto | Runs Ruflo's compaction hook, then session-end, before an automatic compact |
+| `ruflo-compact-manual` | PreCompact | manual | Runs Ruflo's compaction hook, then session-end, before a manual compact (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
+| `ruflo-compact-auto` | PreCompact | auto | Runs Ruflo's compaction hook, then session-end, before an automatic compact (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
 | `ruflo-route` | UserPromptSubmit | any | Runs Ruflo's route hook on each prompt and adds its routing context |
 | `ruflo-session-restore` | SessionStart | any | Runs Ruflo's session-restore hook and adds the restored session context |
-| `ruflo-auto-memory-import` | SessionStart | any | Imports Claude auto-memory through the Ruflo runtime at session start |
-| `ruflo-auto-memory-sync` | Stop | any | Syncs Claude auto-memory through the Ruflo runtime when a response finishes |
+| `ruflo-auto-memory-import` | SessionStart | any | Imports Claude auto-memory through the Ruflo runtime at session start (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
+| `ruflo-auto-memory-sync` | Stop | any | Syncs Claude auto-memory through the Ruflo runtime when a response finishes (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
 
 For regular sessions, the pinned Codex 0.172.0 source queues a `SessionStart` with source
 `compact` when it installs a compaction result. Its

@@ -1,11 +1,11 @@
 /** Check the Ruflo hook runtime resolver, its fail-open runner, and the inventory wiring of the translated hooks. */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readInventory } from "../../scripts/harness/lib.ts";
 import { RUFLO_VERSION } from "../../ai/shared/mcp/ruflo/start.mjs";
-import { rufloHookCommand, runRufloHooks } from "../../ai/shared/hooks/ruflo.mjs";
+import { rufloHookCommand, runOnce, runRufloHooks } from "../../ai/shared/hooks/ruflo.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "ruflo-hooks-test-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
@@ -132,6 +132,59 @@ describe("Ruflo hook runner", () => {
     expect(await runRufloHooks(["compact-auto", "session-end"], event, { budgetMs: 400, env: stubByCommand(modes) })).toBeNull();
     expect(Date.now() - started).toBeLessThan(4000);
   });
+});
+
+/** Whether a process id is still running. */
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+describe.skipIf(process.platform !== "win32")("Ruflo hook runner on Windows", () => {
+  test("a timed-out run ends the whole process tree, so no grandchild keeps the output pipes open", async () => {
+    // The npx path runs through cmd.exe: cmd.exe -> node (this tree script) -> node (the grandchild).
+    const tree = join(dir, "tree.mjs");
+    const pids = join(dir, "tree-pids.json");
+    writeFileSync(
+      tree,
+      [
+        'import { spawn } from "node:child_process";',
+        'import { writeFileSync } from "node:fs";',
+        'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" });',
+        "writeFileSync(process.argv[2], JSON.stringify([process.pid, child.pid]));",
+        "setInterval(() => {}, 1000);",
+        "",
+      ].join("\n"),
+    );
+    const spec = { command: `"${process.execPath}" "${tree}" "${pids}"`, args: [], shell: true };
+    let found: number[] = [];
+    try {
+      expect(await runOnce(spec, event, dir, process.env, 4000)).toBeNull();
+      for (let i = 0; i < 50 && found.length === 0; i++) {
+        try {
+          found = JSON.parse(readFileSync(pids, "utf8"));
+        } catch {
+          await Bun.sleep(100);
+        }
+      }
+      expect(found.length).toBe(2);
+      let stillRunning: number[] = [];
+      for (let i = 0; i < 50; i++) {
+        stillRunning = found.filter(alive);
+        if (stillRunning.length === 0) break;
+        await Bun.sleep(100);
+      }
+      expect(stillRunning).toEqual([]);
+    } finally {
+      for (const pid of found) {
+        if (alive(pid)) process.kill(pid);
+      }
+    }
+  }, 20000);
 });
 
 describe("translated Ruflo hooks in the inventory", () => {
