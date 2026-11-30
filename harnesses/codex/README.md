@@ -37,7 +37,8 @@ and instructions of [`ai/shared/agents/<name>.md`](../../shared/agents/) by
 `bun run render:codex-agents`; `bun run check:codex-agents` reports stale generated files. An agent
 opts out of a harness with frontmatter `metadata: { harnesses: [claude] }` (no field: every harness),
 and gets no Codex TOML. `repo-reviewer` is Claude-only: its read-only limit is a Claude tool list, and
-a Codex custom agent has no tool allowlist or per-agent read-only sandbox
+a Codex custom agent has no tool allowlist, and `sandbox_mode` in its TOML does not override the
+parent session's sandbox; instructions that ask for no edits do not create a read-only sandbox
 ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). So the folder may
 hold only its README.
 
