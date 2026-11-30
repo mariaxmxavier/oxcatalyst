@@ -42,7 +42,7 @@ function call(event: string, id: string, fields: Record<string, unknown> = {}) {
   const started = Date.now();
   const result = runHook(hook, {
     cwd,
-    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, XAVIER_UI_AUTOSTART: "0" },
     stdin: JSON.stringify({ session_id: "live", transcript_path: transcript, cwd, hook_event_name: event, ...fields }),
   });
   expect(result.exitCode).toBe(0);

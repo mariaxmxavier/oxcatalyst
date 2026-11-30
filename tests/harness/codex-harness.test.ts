@@ -54,7 +54,7 @@ describe("hooks", () => {
 
     test(`${intent.id} is registered and has fixtures`, () => {
       expect(command).toBeDefined();
-      if (intent.event !== "PreCompact" && intent.id !== "compact-restore") expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
+      if (intent.event !== "PreCompact" && intent.id !== "compact-restore" && intent.id !== "xavier-ui-autostart") expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
     });
 
     for (const { name, fixture } of fixtures) {
@@ -69,7 +69,7 @@ describe("hooks", () => {
 
           const result = runHook(registered.get(command!)!, {
             cwd,
-            env: { ...process.env, CODEX_HOME: codexHome },
+            env: { ...process.env, CODEX_HOME: codexHome, XAVIER_UI_AUTOSTART: "0" },
             stdin: JSON.stringify(input),
           });
           const stdout = result.stdout;
