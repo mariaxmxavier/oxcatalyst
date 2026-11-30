@@ -11,6 +11,6 @@
     "context_window": { "context_window_size": 200000, "used_percentage": 9, "remaining_percentage": 91 }
   },
   "expect": {
-    "lines": ["acme/widgets | widgets | main | +2 -1 | Sonnet 4.5 | ctx 91% | $1.50 | 1h2m | api-key-session"]
+    "lines": ["acme/widgets | widgets | main | +2 -1 | Sonnet 4.5 | Xavier | ctx 91% | $1.50 | 1h2m | api-key-session"]
   }
 }

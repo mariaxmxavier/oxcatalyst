@@ -18,3 +18,4 @@ Shared skills installed in Claude Code and Codex.
 * [orca-per-workspace-env/](orca-per-workspace-env/index.md) - Per-workspace environment setup in Orca (ported from xavier-cli).
 * [orca-plugin-authoring/](orca-plugin-authoring/index.md) - Author Orca agent plugins (ported from xavier-cli).
 * [orchestration/](orchestration/index.md) - Run work in separate Orca worker agents and collect results (ported from xavier-cli).
+* [xavier-orchestration/](xavier-orchestration/index.md) - Coordinate software tasks through Xavier and Ruflo from Claude Code or Codex.

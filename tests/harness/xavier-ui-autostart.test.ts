@@ -266,6 +266,14 @@ describe("the SessionStart check", () => {
     expect(spawned).toEqual([]);
   });
 
+  test("a missing launcher tells the user where to check", () => {
+    expect(check(session, {
+      env: { XAVIER_CLI_HOME: "/missing" },
+      platform: "win32",
+      fileExists: () => false,
+    })).toEqual({ message: "Xavier UI launcher missing. Check the Xavier checkout or XAVIER_CLI_HOME." });
+  });
+
   test("a failure becomes a message, never an error that would block the session", () => {
     const { home, lockPath } = sandbox();
     const result = check(session, {

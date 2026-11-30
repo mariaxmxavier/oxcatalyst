@@ -7,6 +7,7 @@ resource: /ai/shared/mcp/ruflo/start.mjs
 
 # start.mjs
 
-Runs `ruflo mcp start`. With `XAVIER_RUFLO_CLI` set it runs that Ruflo CLI with the current Node;
-otherwise `npx -y ruflo@3.80.12 mcp start` (through the shell on Windows, where npx is a `.cmd`
-shim). Bump `RUFLO_VERSION` with the Ruflo gitlink in xavier-cli. `rufloCommand()` and `main()` are exported; Codex imports the module and calls `main()`.
+Runs `ruflo mcp start` with the current Node. It selects `XAVIER_RUFLO_CLI` first, then the built
+runtime under `XAVIER_CLI_HOME` or the sibling Xavier checkout. If that runtime is absent it runs
+the pinned npm release. Bump `RUFLO_VERSION` with the Ruflo gitlink in xavier-cli. Codex imports
+the module and calls `main()`.

@@ -139,21 +139,22 @@ describe("main line", () => {
 
   test("renders segments in order", () => {
     expect(renderMainLine(base, git, { now: NOW, color: false })).toBe(
-      "acme/widgets | widgets | main | +3 -0 | Opus 4.5 | ctx 60% | s-1",
+      "acme/widgets | widgets | main | +3 -0 | Opus 4.5 | Xavier | ctx 60% | s-1",
     );
   });
 
   test("omits missing data and an empty diff", () => {
     const line = renderMainLine({ model: { display_name: "Opus" } }, { diff: { added: 0, removed: 0 } }, { color: false });
-    expect(line).toBe("Opus");
-    expect(renderMainLine({}, {}, { color: false })).toBe("");
+    expect(line).toBe("Opus | Xavier");
+    expect(renderMainLine({}, {}, { color: false })).toBe("Xavier");
   });
 
   test("falls back to remaining_percentage and the origin URL", () => {
     const input = { workspace: { current_dir: "C:\\repos\\widgets" }, context_window: { remaining_percentage: 8.6 } };
     const line = renderMainLine(input, { remoteUrl: "git@github.com:acme/widgets.git" }, { color: false });
-    expect(line).toBe("acme/widgets | widgets | ctx 9%");
+    expect(line).toBe("acme/widgets | widgets | Xavier | ctx 9%");
     expect(renderMainLine(input, {}, { color: true })).toContain("\x1b[31mctx 9%");
+    expect(renderMainLine(input, {}, { color: true })).toContain("\x1b[35mXavier");
   });
 
   test("usage shows each present window, including a gateway spend limit", () => {
@@ -185,8 +186,8 @@ describe("main line", () => {
   });
 
   test("fallbackLine", () => {
-    expect(fallbackLine({ model: { display_name: "Opus (1M context)" }, cwd: "/a/b" })).toBe("Opus | b");
-    expect(fallbackLine(null)).toBe("");
+    expect(fallbackLine({ model: { display_name: "Opus (1M context)" }, cwd: "/a/b" })).toBe("Opus | Xavier | b");
+    expect(fallbackLine(null)).toBe("Xavier");
   });
 });
 
@@ -316,7 +317,7 @@ describe("entrypoint", () => {
     const input = { model: { display_name: "Opus" }, workspace: { current_dir: join(base, "gone") }, session_id: "s" };
     const { stdout, exitCode } = run([], JSON.stringify(input));
     expect(exitCode).toBe(0);
-    expect(stripAnsi(stdout)).toBe("gone | Opus | s\n");
+    expect(stripAnsi(stdout)).toBe("gone | Opus | Xavier | s\n");
   });
 });
 
@@ -345,7 +346,7 @@ describe("settings.json commands", () => {
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe("");
       const out = stripAnsi(result.stdout);
-      if (key === "statusLine") expect(out).toContain("Sonnet 4.5 | ctx 91% | $1.50 | 1h2m | api-key-session");
+      if (key === "statusLine") expect(out).toContain("Sonnet 4.5 | Xavier | ctx 91% | $1.50 | 1h2m | api-key-session");
       else expect(JSON.parse(out.split("\n")[0]).id).toBe("task-a1");
     });
   }

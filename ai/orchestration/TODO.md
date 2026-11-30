@@ -18,7 +18,10 @@ timestamp: 2026-11-29T00:00:00Z
 
 # Xavier + dotfiles integration TODO
 
-Status on 2026-11-29: **about 65% remaining** (table at the end).
+The active harness branch installs the shared `xavier-orchestration` skill, `xavier-task-worker`
+agent, Ruflo MCP launcher, and Xavier SessionStart hook. The launcher prefers the local runtime.
+The separate `xavier/b-install` branch contains the upstream asset import experiment. Its
+checklist below is historical and does not report what the active harness installs.
 
 Decision (2026-11-29): Ruflo assets live in `ai/shared/ruflo/` and are listed in the harness
 manifests. `clean_on_install` may move anything Ruflo or `xavier init` writes outside the manifest

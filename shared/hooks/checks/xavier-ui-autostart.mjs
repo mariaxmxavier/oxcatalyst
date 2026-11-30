@@ -10,6 +10,7 @@ export function check(event, { env = process.env, ...deps } = {}) {
   if (event?.hook_event_name !== "SessionStart") return null;
   const result = ensureXavierUi({ env, dotfilesRoot: DOTFILES_ROOT, ...deps });
   if (result.status === "launching") return { message: "Xavier UI starting in its own window" };
+  if (result.status === "missing") return { message: "Xavier UI launcher missing. Check the Xavier checkout or XAVIER_CLI_HOME." };
   if (result.status === "failed") return { message: `xavier-ui-autostart: could not start Xavier UI (${result.message})` };
   return null;
 }
