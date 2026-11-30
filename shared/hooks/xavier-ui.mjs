@@ -23,7 +23,14 @@ export const WINDOW_TITLE = "Xavier UI";
 export const LOCK_TTL_MS = 60_000;
 const OPT_OUT = new Set(["0", "false", "off", "no"]);
 
+// Sessions started inside an Orca terminal (Xavier workers included) already
+// run under the UI host, so they never launch another UI.
+export function insideOrcaTerminal(env = process.env) {
+  return Boolean(env?.ORCA_TERMINAL_HANDLE || env?.ORCA_AGENT_SESSION_SPAWN_TOKEN);
+}
+
 export function autostartEnabled(env = process.env) {
+  if (insideOrcaTerminal(env)) return false;
   return !OPT_OUT.has(String(env?.XAVIER_UI_AUTOSTART ?? "").trim().toLowerCase());
 }
 

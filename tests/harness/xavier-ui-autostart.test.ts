@@ -64,6 +64,11 @@ describe("opt-out", () => {
     }
   });
 
+  test("sessions inside an Orca terminal or Xavier worker never autostart", () => {
+    expect(autostartEnabled({ ORCA_TERMINAL_HANDLE: "term_1" })).toBe(false);
+    expect(autostartEnabled({ ORCA_AGENT_SESSION_SPAWN_TOKEN: "t" })).toBe(false);
+  });
+
   test("a disabled autostart never probes or launches", () => {
     const { dotfilesRoot, home, lockPath } = sandbox();
     const { spawned, spawnProcess } = recorder();
