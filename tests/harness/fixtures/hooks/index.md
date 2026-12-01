@@ -13,4 +13,3 @@ Hook fixtures, one folder per hook id; file names start with the expected result
 * [python-docstrings/](python-docstrings/index.md) - undefined
 * [python-format/](python-format/index.md) - undefined
 * [uv-preference/](uv-preference/index.md) - undefined
-* [xavier-ui-autostart/](xavier-ui-autostart/index.md) - Starts the Xavier UI at session start (tests run with it opted out).

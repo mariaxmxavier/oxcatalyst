@@ -103,10 +103,3 @@ hooks:
     matcher: { claude: "", codex: "" }
     timeout: 5
     status: Checking for diagram requests
-
-  - id: xavier-ui-autostart
-    description: Start the Xavier UI in its own window at session start when it is not already running (XAVIER_UI_AUTOSTART=0 opts out).
-    event: SessionStart
-    matcher: { claude: "startup|resume", codex: "startup|resume" }
-    timeout: 10
-    status: Starting Xavier UI

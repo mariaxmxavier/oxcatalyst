@@ -156,17 +156,6 @@
             "statusMessage": "Restoring compaction snapshot"
           }
         ]
-      },
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs\" xavier-ui-autostart",
-            "timeout": 10,
-            "statusMessage": "Starting Xavier UI"
-          }
-        ]
       }
     ],
     "PreCompact": [

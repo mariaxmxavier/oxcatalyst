@@ -15,4 +15,3 @@ One check module per hook id; each exports check(event) and a PASS message.
 * [python-docstrings.mjs](python-docstrings.mjs.md) - Inspect edited Python files with Python's standard-library AST.
 * [python-format.mjs](python-format.mjs.md) - Format edited Python files using the installed Black executable.
 * [uv-preference.mjs](uv-preference.mjs.md) - Deny `pip install|uninstall` in a project managed by uv.
-* [xavier-ui-autostart.mjs](xavier-ui-autostart.mjs.md) - Start the Xavier UI in its own window at session start when it is not already running.

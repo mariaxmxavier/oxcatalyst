@@ -18,6 +18,8 @@ timestamp: 2026-11-29T00:00:00Z
 
 # Xavier + dotfiles integration TODO
 
+**Superseded.** This backlog describes the former integration plan. Xavier CLI is installed separately from dotfiles.
+
 The active harness branch installs the shared `xavier-orchestration` skill, `xavier-task-worker`
 agent, Ruflo MCP launcher, and Xavier SessionStart hook. The launcher prefers the local runtime.
 The separate `xavier/b-install` branch contains the upstream asset import experiment. Its

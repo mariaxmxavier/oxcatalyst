@@ -19,7 +19,7 @@
   },
   "expect": {
     "lines": [
-      "acme/widgets | widgets | main | +2 -1 | Opus 4.5 | Xavier | ctx 5% | 5h 7% ↺25m · 7d 25% ↺1d6h | $12.35 | 2h30m | high-usage-session"
+      "acme/widgets | widgets | main | +2 -1 | Opus 4.5 | Claude | ctx 5% | 5h 7% ↺25m · 7d 25% ↺1d6h | $12.35 | 2h30m | high-usage-session"
     ],
     "ansi": ["\u001b[31mctx 5%", "\u001b[31m5h 7%", "\u001b[33m7d 25%"]
   }

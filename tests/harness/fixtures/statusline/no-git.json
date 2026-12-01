@@ -11,6 +11,6 @@
     "context_window": { "used_percentage": null, "remaining_percentage": null, "current_usage": null }
   },
   "expect": {
-    "lines": ["scratch | Opus 4.5 | Xavier | $0.00 | 4s | no-git-session"]
+    "lines": ["scratch | Opus 4.5 | Claude | $0.00 | 4s | no-git-session"]
   }
 }

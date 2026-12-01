@@ -10,4 +10,3 @@ Harness-neutral hook checks, their inventory and shared helpers.
 * [notification.mjs](notification.mjs.md) - Cross-platform desktop notification construction and detached delivery.
 * [python-docstrings.py](python-docstrings.py.md) - Report common missing Google-style Python docstring sections.
 * [python-files.mjs](python-files.mjs.md) - Resolve edited Python files without permitting paths outside the working directory.
-* [xavier-ui.mjs](xavier-ui.mjs.md) - Start the Xavier UI in its own window at session start, at most once (detection, lock and launch).

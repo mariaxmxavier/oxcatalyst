@@ -16,7 +16,6 @@ Bun tests for the agent harnesses.
 * [no-poll-loops.test.ts](no-poll-loops.test.ts.md) - Bun tests for no poll loops.
 * [notification.test.ts](notification.test.ts.md) - Bun tests for notification.
 * [ruflo-mcp.test.ts](ruflo-mcp.test.ts.md) - Shared Ruflo MCP launcher and its Claude and Codex wiring.
-* [xavier-ui-autostart.test.ts](xavier-ui-autostart.test.ts.md) - Bun tests for the Xavier UI autostart: opt-out, location, detection, single launch and the SessionStart check.
 * [python-hooks.test.ts](python-hooks.test.ts.md) - Bun tests for python hooks.
 * [statusline.test.ts](statusline.test.ts.md) - Tests for the Claude Code status line (ai/harnesses/claude/statusline).
 * [schema-sync.test.ts](schema-sync.test.ts.md) - Tests schema staging and preservation of non-generated files.

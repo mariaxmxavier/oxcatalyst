@@ -111,7 +111,7 @@ describe("hooks", () => {
 
     test(`${intent.id} is registered and has fixtures`, () => {
       expect(command).toBeDefined();
-      if (!["PreCompact", "Notification"].includes(intent.event) && !["compact-restore", "desktop-notify-stop", "xavier-ui-autostart"].includes(intent.id)) expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
+      if (!["PreCompact", "Notification"].includes(intent.event) && !["compact-restore", "desktop-notify-stop"].includes(intent.id)) expect(fixtures.some(({ fixture }) => fixture.expect !== "allow")).toBe(true);
     });
 
     for (const { name, fixture } of fixtures) {
@@ -125,7 +125,7 @@ describe("hooks", () => {
 
           const result = runHook(
             { command: command! },
-            { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, XAVIER_UI_AUTOSTART: "0" }, stdin: JSON.stringify(input) },
+            { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: configDir }, stdin: JSON.stringify(input) },
           );
           const stdout = result.stdout;
           expect(result.stderr).toBe("");

@@ -25,13 +25,6 @@
             "commandWindows": "cmd /c 'if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" harness-session-start) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" harness-session-start) & if errorlevel 1 exit /b 0'",
             "timeout": 3,
             "statusMessage": "Loading workstation guidance"
-          },
-          {
-            "type": "command",
-            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','dotfiles','run.mjs'),'xavier-ui-autostart'],{stdio:'inherit'})\" || true",
-            "commandWindows": "cmd /c 'if defined CODEX_HOME (node \"%CODEX_HOME%\\hook-adapters\\dotfiles\\run.mjs\" xavier-ui-autostart) else (node \"%USERPROFILE%\\.codex\\hook-adapters\\dotfiles\\run.mjs\" xavier-ui-autostart) & if errorlevel 1 exit /b 0'",
-            "timeout": 10,
-            "statusMessage": "Starting Xavier UI"
           }
         ]
       },

@@ -91,7 +91,7 @@ export function mainSegments(input, git = {}, { now = 0 } = {}) {
         { text: `-${diff.removed}`, color: "red" },
       ]),
     segment("model", 8, [{ text: modelName(input.model?.display_name), color: "cyan" }]),
-    segment("xavier", 0, [{ text: "Xavier", color: "magenta" }]),
+    segment("claude", 0, [{ text: "Claude", color: "magenta" }]),
     context !== undefined && segment("context", 10, [{ text: `ctx ${context}%`, color: levelColor(context) }]),
     segment("usage", 9, usageParts(input.rate_limits, now)),
     segment("cost", 3, [{ text: formatUsd(cost.total_cost_usd) }]),
@@ -120,10 +120,10 @@ export function renderMainLine(input, git = {}, { now = 0, columns, color = true
   return renderParts(joinSegments(segments), color);
 }
 
-/** Last-resort line used when rendering throws: model, Xavier label and directory, uncolored. */
+/** Last-resort line used when rendering throws: model, Claude label and directory, uncolored. */
 export function fallbackLine(input) {
   try {
-    return [modelName(input?.model?.display_name), "Xavier", baseName(input?.workspace?.current_dir ?? input?.cwd)]
+    return [modelName(input?.model?.display_name), "Claude", baseName(input?.workspace?.current_dir ?? input?.cwd)]
       .filter(Boolean)
       .join(" | ");
   } catch {
