@@ -57,7 +57,11 @@ name = "skills/agent-rows"
 source = "ai/harnesses/claude/mods/agent-rows"
 mode = "link"
 
+<<<<<<< HEAD
 # Ruflo MCP server, contributed as a skills-directory plugin (ai/shared/mcp/ruflo/.mcp.json).
+=======
+# Ruflo (Xavier) MCP server, contributed as a skills-directory plugin (ai/shared/mcp/ruflo/.mcp.json).
+>>>>>>> xavier/a-assets
 [[entries]]
 name = "skills/ruflo-mcp"
 source = "ai/shared/mcp/ruflo"

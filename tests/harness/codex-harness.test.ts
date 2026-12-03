@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import Ajv from "ajv";
-import { buildEvent, cleanup, fixturesFor, runHook, tempDir, writeFiles } from "./hook-fixtures.ts";
+import { buildEvent, cleanup, fixturesFor, RUFLO_STUB, runHook, tempDir, writeFiles } from "./hook-fixtures.ts";
 import {
   boundTo,
   CODEX_DIR,
@@ -69,7 +69,7 @@ describe("hooks", () => {
 
           const result = runHook(registered.get(command!)!, {
             cwd,
-            env: { ...process.env, CODEX_HOME: codexHome },
+            env: { ...process.env, CODEX_HOME: codexHome, XAVIER_RUFLO_CLI: RUFLO_STUB },
             stdin: JSON.stringify(input),
           });
           const stdout = result.stdout;

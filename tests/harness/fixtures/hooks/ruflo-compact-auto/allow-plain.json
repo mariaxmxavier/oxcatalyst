@@ -1,0 +1,7 @@
+{
+  "input": {
+    "trigger": "auto"
+  },
+  "expect": "allow"
+}
+

@@ -8,7 +8,7 @@ import { mkdtempSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Ajv from "ajv";
-import { buildEvent, cleanup, fixturesFor, runHook, tempDir, writeFiles } from "./hook-fixtures.ts";
+import { buildEvent, cleanup, fixturesFor, RUFLO_STUB, runHook, tempDir, writeFiles } from "./hook-fixtures.ts";
 import {
   boundTo,
   CLAUDE_DIR,
@@ -125,7 +125,7 @@ describe("hooks", () => {
 
           const result = runHook(
             { command: command! },
-            { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: configDir }, stdin: JSON.stringify(input) },
+            { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, XAVIER_RUFLO_CLI: RUFLO_STUB }, stdin: JSON.stringify(input) },
           );
           const stdout = result.stdout;
           expect(result.stderr).toBe("");

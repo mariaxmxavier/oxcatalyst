@@ -37,7 +37,8 @@ and instructions of [`ai/shared/agents/<name>.md`](../../shared/agents/) by
 `bun run render:codex-agents`; `bun run check:codex-agents` reports stale generated files. An agent
 opts out of a harness with frontmatter `metadata: { harnesses: [claude] }` (no field: every harness),
 and gets no Codex TOML. `repo-reviewer` is Claude-only: its read-only limit is a Claude tool list, and
-a Codex custom agent has no tool allowlist or per-agent read-only sandbox
+a Codex custom agent has no tool allowlist, and `sandbox_mode` in its TOML does not override the
+parent session's sandbox; instructions that ask for no edits do not create a read-only sandbox
 ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). So the folder may
 hold only its README.
 
@@ -61,6 +62,14 @@ call. Review and trust each new registration in Codex's `/hooks` view.
 | `harness-session-start` | SessionStart | `startup\|resume` | Adds a reminder that dotfiles manage the agent configuration |
 | `mermaid-validate` | PostToolUse | `Write\|Edit\|apply_patch` | Validates Mermaid diagrams written by a file edit; blocks on syntax errors |
 | `mermaid-prompt` | UserPromptSubmit | any | Adds context to load `mermaid-graph` for diagram requests |
+| `ruflo-pre-bash` | PreToolUse | Bash | Runs Ruflo's pre-bash gate; denies the call when the gate exits 2 |
+| `ruflo-post-edit` | PostToolUse | `apply_patch` | Runs Ruflo's post-edit hook on files a patch just wrote |
+| `ruflo-compact-manual` | PreCompact | manual | Runs Ruflo's compaction hook, then session-end, before a manual compact (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
+| `ruflo-compact-auto` | PreCompact | auto | Runs Ruflo's compaction hook, then session-end, before an automatic compact (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
+| `ruflo-route` | UserPromptSubmit | any | Runs Ruflo's route hook on each prompt and adds its routing context |
+| `ruflo-session-restore` | SessionStart | any | Runs Ruflo's session-restore hook and adds the restored session context |
+| `ruflo-auto-memory-import` | SessionStart | any | Imports Claude auto-memory through the Ruflo runtime at session start (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
+| `ruflo-auto-memory-sync` | Stop | any | Syncs Claude auto-memory through the Ruflo runtime when a response finishes (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
 
 For regular sessions, the pinned Codex 0.172.0 source queues a `SessionStart` with source
 `compact` when it installs a compaction result. Its

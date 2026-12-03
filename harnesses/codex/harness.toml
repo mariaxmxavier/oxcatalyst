@@ -33,7 +33,11 @@ name = "agents/dotfiles"
 source = "ai/harnesses/codex/agents"
 mode = "link"
 
+<<<<<<< HEAD
 # Ruflo MCP launcher; config.toml [mcp_servers.ruflo] runs mcp/ruflo/start.mjs.
+=======
+# Ruflo (Xavier) MCP launcher; config.toml [mcp_servers.ruflo] runs mcp/ruflo/start.mjs.
+>>>>>>> xavier/a-assets
 [[entries]]
 name = "mcp/ruflo"
 source = "ai/shared/mcp/ruflo"

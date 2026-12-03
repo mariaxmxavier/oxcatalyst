@@ -1,0 +1,11 @@
+{
+  "input": {
+    "prompt": "ruflo-context: route this",
+    "source": "user"
+  },
+  "expect": "context",
+  "harnesses": [
+    "claude"
+  ]
+}
+

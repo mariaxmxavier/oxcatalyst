@@ -1,0 +1,11 @@
+{
+  "input": {
+    "prompt": "fix the login bug",
+    "source": "user"
+  },
+  "expect": "allow",
+  "harnesses": [
+    "claude"
+  ]
+}
+

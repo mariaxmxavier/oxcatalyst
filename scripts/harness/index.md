@@ -10,4 +10,5 @@ Render, check, sync and scaffold scripts for the agent harnesses.
 * [render-codex-hooks.ts](render-codex-hooks.ts.md) - Render ai/harnesses/codex/hooks.json from the `codex` matchers in ai/shared/hooks/inventory.yaml.
 * [sync-claude-schemas.ts](sync-claude-schemas.ts.md) - Vendor the Claude Code schemas this harness is written against.
 * [sync-codex-hook-schemas.ts](sync-codex-hook-schemas.ts.md) - Vendors the Codex hook JSON schemas for a pinned openai/codex tag; --check compares.
+* [sync-ruflo-assets.ts](sync-ruflo-assets.ts.md) - Vendors the Ruflo agents, commands, skills, helpers, plugin manifests and statusline from the pinned upstream checkout into ai/shared/ruflo, renames user-visible words to Xavier, writes manifest.json, and with --check fails on any drift.
 * [schema-sync-files.ts](schema-sync-files.ts.md) - Stages generated Codex hook schemas while preserving companion documents.

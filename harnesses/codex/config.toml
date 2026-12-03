@@ -33,7 +33,11 @@ notify = ["node", "-e", 'import(require("node:url").pathToFileURL(require("node:
 # MCP servers
 # ---------------------------------------------------------------------------
 
+<<<<<<< HEAD
 # Ruflo coordination server, shared with Claude (ai/shared/mcp/ruflo/start.mjs).
+=======
+# Ruflo (Xavier) coordination server, shared with Claude (ai/shared/mcp/ruflo/start.mjs).
+>>>>>>> xavier/a-assets
 [mcp_servers.ruflo]
 command = "node"
 args = ["-e", 'import(require("node:url").pathToFileURL(require("node:path").join(process.env.CODEX_HOME || require("node:path").join(require("node:os").homedir(), ".codex"), "mcp/ruflo/start.mjs")).href).then((m) => m.main())']

@@ -18,6 +18,11 @@ import { dirname, join } from "node:path";
 import { ROOT, readJson } from "../../scripts/harness/lib.ts";
 
 export const FIXTURES = join(ROOT, "tests/ai/fixtures/hooks");
+/**
+ * The Ruflo CLI stand-in. Conformance runs set XAVIER_RUFLO_CLI to it, so the Ruflo hooks never
+ * start the pinned npm release during tests.
+ */
+export const RUFLO_STUB = join(ROOT, "tests/ai/fixtures/ruflo/cli.mjs");
 export const EXPECTATIONS = ["allow", "deny", "context"] as const;
 
 export type Fixture = {
