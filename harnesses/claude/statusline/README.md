@@ -37,7 +37,7 @@ fixtures are in [`tests/ai/fixtures/statusline/`](../../../../tests/ai/fixtures/
 ## Main line
 
 ```
-acme/widgets | widgets | main | +2 -1 | Opus 4.5 | ctx 72% | 5h 62% ↺1h12m · 7d 88% ↺3d | $0.42 | 12m | 3f2a9c1e-…
+acme/widgets | widgets | main | +2 -1 | Opus 4.5 | Claude | ctx 72% | 5h 62% ↺1h12m · 7d 88% ↺3d | $0.42 | 12m | 3f2a9c1e-…
 ```
 
 | Segment | Source | Color | Omitted when |
@@ -47,6 +47,7 @@ acme/widgets | widgets | main | +2 -1 | Opus 4.5 | ctx 72% | 5h 62% ↺1h12m · 
 | branch | `git branch --show-current`; `@<sha>` when HEAD is detached | magenta | not a git repo |
 | `+A -D` | `git diff --numstat HEAD` summed (binary files skipped) | green / red | not a repo, no commits, or no changes |
 | model | `model.display_name` without a trailing `(… context)` | cyan | absent |
+| Claude | static label for the managed Claude configuration | magenta | dropped first when the line is too narrow; it does not report connection state |
 | `ctx N%` | context remaining: `100 - context_window.used_percentage`, fallback `remaining_percentage` | threshold | both null (early in a session) |
 | usage | `rate_limits.five_hour`, `seven_day`, and `spend_limit` (gateway): `% remaining ↺time to reset` | threshold; reset gray | `rate_limits` or the window absent (API-key users) |
 | cost | `cost.total_cost_usd` as `$0.42` | default | absent |
@@ -58,7 +59,7 @@ below 10. The reset countdown is `resets_at` (Unix epoch seconds) minus now, rou
 minute (`25m`, `1h12m`, `3d`, `1d6h`).
 
 When `COLUMNS` is set (Claude Code sets it), the line is kept 4 columns narrower than the terminal.
-Segments are dropped in this order until it fits: session, duration, cost, diff, repo, directory,
+Segments are dropped in this order until it fits: Claude, session, duration, cost, diff, repo, directory,
 branch, model, usage, context.
 
 ## Subagent rows
@@ -102,7 +103,7 @@ status when it isn't running (`done`, `failed`, `stopped`), and finally `label`,
   wait for input.
 - Each git query has a 1 s timeout and runs with `GIT_OPTIONAL_LOCKS=0` and `GIT_TERMINAL_PROMPT=0`.
   A failed query only drops its own segment.
-- If rendering throws, or the script runs past 2.5 s, it prints `model | dir` without colors.
+- If rendering throws, or the script runs past 2.5 s, it prints `model | Claude | dir` without colors.
 - The exit code is always 0, because Claude Code blanks the status line on any other code.
 
 ## Environment

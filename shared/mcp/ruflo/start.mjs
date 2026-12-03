@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 // start.mjs: launches the Ruflo MCP server over stdio for Claude Code and Codex.
-// Uses the Ruflo CLI named by XAVIER_RUFLO_CLI (the Xavier-bundled runtime) when set,
-// otherwise the pinned npm release. Arguments are constants; nothing from the caller is
-// spliced into a shell command. Exits with the child's exit code.
+// Only the constant npm fallback runs through a shell. Exits with the child's exit code.
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -10,14 +8,15 @@ import { pathToFileURL } from "node:url";
 export const RUFLO_VERSION = "3.80.12";
 
 /** Builds the command that starts the Ruflo MCP server. */
-export function rufloCommand(env = process.env, platform = process.platform) {
-  const cli = env.XAVIER_RUFLO_CLI;
-  if (cli) return { command: process.execPath, args: [cli, "mcp", "start"], shell: false };
-  // npx is a .cmd shim on Windows, which spawn can only run through the shell.
+export function rufloCommand(platform = process.platform) {
+  // Pass a constant command to the Windows shell, with no interpolated user input.
+  if (platform === "win32") {
+    return { command: `npx -y ruflo@${RUFLO_VERSION} mcp start`, args: [], shell: true };
+  }
   return {
     command: "npx",
     args: ["-y", `ruflo@${RUFLO_VERSION}`, "mcp", "start"],
-    shell: platform === "win32",
+    shell: false,
   };
 }
 

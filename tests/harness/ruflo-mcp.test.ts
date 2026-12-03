@@ -11,15 +11,11 @@ const MCP_DIR = join(ROOT, "ai/shared/mcp/ruflo");
 describe("Ruflo MCP launcher", () => {
   test("uses the pinned npm release, through the shell only on Windows", () => {
     const args = ["-y", `ruflo@${RUFLO_VERSION}`, "mcp", "start"];
-    expect(rufloCommand({}, "win32")).toEqual({ command: "npx", args, shell: true });
-    expect(rufloCommand({}, "linux")).toEqual({ command: "npx", args, shell: false });
+    expect(rufloCommand("win32")).toEqual({ command: `npx ${args.join(" ")}`, args: [], shell: true });
+    expect(rufloCommand("linux")).toEqual({ command: "npx", args, shell: false });
     expect(RUFLO_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  test("prefers the Xavier-bundled Ruflo CLI without a shell", () => {
-    const cmd = rufloCommand({ XAVIER_RUFLO_CLI: "/opt/xavier/ruflo/cli.js" }, "win32");
-    expect(cmd).toEqual({ command: process.execPath, args: ["/opt/xavier/ruflo/cli.js", "mcp", "start"], shell: false });
-  });
 });
 
 describe("Ruflo MCP wiring", () => {
