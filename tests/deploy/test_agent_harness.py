@@ -165,6 +165,9 @@ class AgentHarnessTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertFalse(self.target.exists())
 
+    @unittest.skipUnless(
+        (ROOT / "links.toml").is_file(), "sibling dotfiles checkout is unavailable"
+    )
     def test_real_dotfiles_manifest(self):
         result = self.invoke("apply", root=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)
