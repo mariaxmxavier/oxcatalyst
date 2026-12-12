@@ -10,7 +10,7 @@ import Ajv from "ajv";
 import { buildEvent, cleanup, fixturesFor, runHook, tempDir, writeFiles } from "./hook-fixtures.ts";
 import {
   boundTo,
-  CODEX_DIR,
+  HOOKS_DIR,
   CODEX_HOOKS,
   CODEX_SCHEMAS,
   readInventory,
@@ -25,7 +25,7 @@ const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false });
 /** PreToolUse -> pre-tool-use, matching codex-rs/hooks/schema/generated file names. */
 const kebab = (event: string) => event.replace(/[A-Z]/g, (c, i) => `${i ? "-" : ""}${c.toLowerCase()}`);
 const schema = (event: string, side: "input" | "output") =>
-  readJson(join(CODEX_SCHEMAS, `${kebab(event)}.command.${side}.schema.json`));
+  readJson(join(CODEX_SCHEMAS, `codex-hooks.${kebab(event)}.command.${side}.schema.json`));
 
 describe("hooks.json", () => {
   test("matches the inventory render", () => {
@@ -39,9 +39,8 @@ describe("hooks.json", () => {
 
 describe("hooks", () => {
   const codexHome = tempDir("codex-harness-");
-  mkdirSync(join(codexHome, "hook-adapters"), { recursive: true });
   const kind = process.platform === "win32" ? "junction" : "dir";
-  symlinkSync(join(CODEX_DIR, "hooks"), join(codexHome, "hook-adapters", "oxcatalyst"), kind);
+  symlinkSync(HOOKS_DIR, join(codexHome, "hooks"), kind);
 
   const registered = new Map<string, { command: string; commandWindows?: string }>();
   for (const groups of Object.values(hooksJson.hooks as Record<string, any[]>)) {
@@ -101,7 +100,7 @@ describe("hooks", () => {
   }
 
   test("malformed input fails open", () => {
-    const result = Bun.spawnSync(["node", join(CODEX_DIR, "hooks/run.mjs"), "harness-session-start"], {
+    const result = Bun.spawnSync(["node", join(HOOKS_DIR, "run-codex.mjs"), "harness-session-start"], {
       stdin: new TextEncoder().encode("not json"),
     });
     expect(result.exitCode).toBe(0);
@@ -109,7 +108,7 @@ describe("hooks", () => {
   });
 
   test("unknown hook id fails open", () => {
-    const result = Bun.spawnSync(["node", join(CODEX_DIR, "hooks/run.mjs"), "../escape"], {
+    const result = Bun.spawnSync(["node", join(HOOKS_DIR, "run-codex.mjs"), "../escape"], {
       stdin: new TextEncoder().encode("{}"),
     });
     expect(result.exitCode).toBe(0);
@@ -117,7 +116,7 @@ describe("hooks", () => {
   });
 
   test("never emits blank context or a non-deny permission decision", async () => {
-    const { respond } = await import(join(CODEX_DIR, "hooks/run.mjs"));
+    const { respond } = await import(join(HOOKS_DIR, "run-codex.mjs"));
     expect(respond({ hook_event_name: "SessionStart" }, { context: "  " }, { id: "x" })).toEqual({ systemMessage: "x: ok" });
     expect(respond({ hook_event_name: "PreCompact" }, { deny: "x" }, { id: "x" })).toEqual({ systemMessage: "x: blocked" });
     expect(respond({ hook_event_name: "Stop" }, { deny: "keep going" }, { id: "x" })).toEqual({

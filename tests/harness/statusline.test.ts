@@ -1,5 +1,5 @@
 /**
- * Tests for the Claude Code status line (harnesses/claude/statusline).
+ * Tests for the Claude Code status line (statusline).
  *
  * Unit tests cover the pure formatters and renderers. Fixture tests pipe each
  * tests/harness/fixtures/statusline/*.json input into the real entrypoint, inside a throwaway git
@@ -9,9 +9,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CLAUDE_DIR, CLAUDE_SETTINGS, ROOT, readJson } from "../../scripts/harness/lib.ts";
+import { CLAUDE_SETTINGS, ROOT, readJson } from "../../scripts/harness/lib.ts";
 import { cleanup, runHook, tempDir } from "./hook-fixtures.ts";
-import { stripAnsi, truncateParts, renderParts } from "../../harnesses/claude/statusline/lib/ansi.mjs";
+import { stripAnsi, truncateParts, renderParts } from "../../statusline/ansi.mjs";
 import {
   formatCountdown,
   formatElapsed,
@@ -22,12 +22,12 @@ import {
   remainingFromUsed,
   shortModelId,
   sumNumstat,
-} from "../../harnesses/claude/statusline/lib/format.mjs";
-import { fallbackLine, renderMainLine, usageParts } from "../../harnesses/claude/statusline/lib/main-line.mjs";
-import { renderSubagentRows } from "../../harnesses/claude/statusline/lib/subagent-rows.mjs";
-import { parseInput } from "../../harnesses/claude/statusline/lib/stdin.mjs";
+} from "../../statusline/format.mjs";
+import { fallbackLine, renderMainLine, usageParts } from "../../statusline/main-line.mjs";
+import { renderSubagentRows } from "../../statusline/subagent-rows.mjs";
+import { parseInput } from "../../statusline/stdin.mjs";
 
-const STATUSLINE_DIR = join(CLAUDE_DIR, "statusline");
+const STATUSLINE_DIR = join(ROOT, "statusline");
 const ENTRY = join(STATUSLINE_DIR, "statusline.mjs");
 const FIXTURES = join(ROOT, "tests/harness/fixtures/statusline");
 const NOW = 1764400000000; // 2025-11-29T07:06:40Z; fixture resets_at values are relative to this

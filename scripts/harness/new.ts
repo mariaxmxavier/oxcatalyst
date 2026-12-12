@@ -10,17 +10,18 @@
  *
  * Add --dry-run to print the plan. Existing files are never overwritten. Every placeholder left
  * for the author is marked TODO(new); `bun run check` fails until none remain.
- * The standard each template follows is shared/skills/harness-authoring/references/<kind>.md.
+ * The standard each template follows is skills/harness-authoring/references/<kind>.md.
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { parseArgs } from "node:util";
-import { CLAUDE_DIR, CLAUDE_SCHEMAS, CODEX_SCHEMAS, INVENTORY, ROOT, readInventory, readJson } from "./lib.ts";
+import { CLAUDE_SCHEMAS, CODEX_SCHEMAS, INVENTORY, ROOT, readInventory, readJson } from "./lib.ts";
+import { CODEX_SCHEMA_PREFIX } from "./schema-sync-files.ts";
 
 const KINDS = ["skill", "command", "agent", "hook", "workflow"] as const;
 type Kind = (typeof KINDS)[number];
 
-const TEMPLATES = join(ROOT, "shared/skills/harness-authoring/assets/templates");
+const TEMPLATES = join(ROOT, "skills/harness-authoring/assets/templates");
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 const TOOL_EVENTS = new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "PermissionDenied"]);
 const CONTEXT_EVENTS = new Set(["SessionStart", "SubagentStart"]);
@@ -93,19 +94,19 @@ function harnessEvents(harness: "claude" | "codex") {
   }
   return new Set(
     readdirSync(CODEX_SCHEMAS)
-      .filter((f) => f.endsWith(".command.input.schema.json"))
-      .map((f) => f.replace(".command.input.schema.json", "").replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase())),
+      .filter((f) => f.startsWith(CODEX_SCHEMA_PREFIX) && f.endsWith(".command.input.schema.json"))
+      .map((f) => f.slice(CODEX_SCHEMA_PREFIX.length).replace(".command.input.schema.json", "").replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase())),
   );
 }
 
-const skillDir = join(ROOT, "shared/skills", name);
+const skillDir = join(ROOT, "skills", name);
 
 switch (kind) {
   case "skill": {
     add(join(skillDir, "SKILL.md"), render("skill/SKILL.md.tmpl", { name, description: yaml(description), area: yaml(opts.area!), title }));
     next.push(
-      `Fill shared/skills/${name}/SKILL.md; move detail into references/<question>.md.`,
-      "Standard: shared/skills/harness-authoring/references/skills.md.",
+      `Fill skills/${name}/SKILL.md; move detail into references/<question>.md.`,
+      "Standard: skills/harness-authoring/references/skills.md.",
     );
     break;
   }
@@ -114,15 +115,15 @@ switch (kind) {
     add(join(skillDir, "SKILL.md"), render("command/SKILL.md.tmpl", values));
     add(join(skillDir, "agents/openai.yaml"), render("command/agents/openai.yaml.tmpl", values));
     next.push(
-      `Fill shared/skills/${name}/SKILL.md. Claude runs it as /${name}, Codex as $${name}.`,
-      "Standard: shared/skills/harness-authoring/references/skills.md#commands.",
+      `Fill skills/${name}/SKILL.md. Claude runs it as /${name}, Codex as $${name}.`,
+      "Standard: skills/harness-authoring/references/skills.md#commands.",
     );
     break;
   }
   case "agent": {
     const ro = opts.readonly;
     add(
-      join(ROOT, "shared/agents", `${name}.md`),
+      join(ROOT, "agents", `${name}.md`),
       render("agent/agent.md.tmpl", {
         name,
         description: yaml(description),
@@ -140,8 +141,8 @@ switch (kind) {
     );
     after.push(() => runScript("render-codex-agents.ts"));
     next.push(
-      `Fill shared/agents/${name}.md, then rerun \`bun run render:codex-agents\`.`,
-      "Standard: shared/skills/harness-authoring/references/agents.md.",
+      `Fill agents/${name}.md, then rerun \`bun run render:codex-agents\`.`,
+      "Standard: skills/harness-authoring/references/agents.md.",
     );
     break;
   }
@@ -169,7 +170,7 @@ switch (kind) {
         : "";
     const matcherNote = Object.entries(matcher).map(([h, m]) => `${h}: ${m || '""'}`).join(", ");
     add(
-      join(ROOT, "shared/hooks/checks", `${name}.mjs`),
+      join(ROOT, "hooks", `${name}.mjs`),
       render("hook/check.mjs.tmpl", { id: name, description, event, matcherNote: matcherNote ? `, matcher ${matcherNote}` : "", guard }),
     );
 
@@ -198,21 +199,21 @@ switch (kind) {
       runScript("render-codex-hooks.ts");
     });
     next.push(
-      `Implement shared/hooks/checks/${name}.mjs and replace the TODO fixtures in tests/harness/fixtures/hooks/${name}/.`,
-      `Add a row for ${name} to the hook table of each bound harness README (${Object.keys(matcher).join(", ")}).`,
-      "Standard: shared/skills/harness-authoring/references/hooks.md.",
+      `Implement hooks/${name}.mjs and replace the TODO fixtures in tests/harness/fixtures/hooks/${name}/.`,
+      `Add a row for ${name} to the hook table of docs/<harness>.md of each bound harness (${Object.keys(matcher).join(", ")}).`,
+      "Standard: skills/harness-authoring/references/hooks.md.",
     );
     break;
   }
   case "workflow": {
     add(
-      join(CLAUDE_DIR, "workflows", `${name}.js`),
+      join(ROOT, "workflows", `${name}.js`),
       render("workflow/workflow.js.tmpl", { name, nameJs: JSON.stringify(name), descriptionJs: JSON.stringify(description) }),
     );
     next.push(
-      `Fill harnesses/claude/workflows/${name}.js; run it in Claude Code as /${name}. Codex has no workflows.`,
-      "Add a row to the Workflows table in harnesses/claude/README.md.",
-      "Standard: shared/skills/harness-authoring/references/workflows.md.",
+      `Fill workflows/${name}.js; run it in Claude Code as /${name}. Codex has no workflows.`,
+      "Add a row to the Workflows table in docs/claude.md.",
+      "Standard: skills/harness-authoring/references/workflows.md.",
     );
     break;
   }
@@ -224,7 +225,7 @@ for (const file of files) {
   mkdirSync(dirname(file.path), { recursive: true });
   writeFileSync(file.path, file.content);
 }
-if (kind === "hook") console.log(`${dryRun ? "would append" : "appended"} ${name} to shared/hooks/inventory.yaml and render both harnesses`);
+if (kind === "hook") console.log(`${dryRun ? "would append" : "appended"} ${name} to hooks/inventory.yaml and render both harnesses`);
 if (!dryRun) for (const step of after) step();
 
 console.log("\nNext:");

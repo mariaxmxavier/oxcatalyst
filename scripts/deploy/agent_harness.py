@@ -4,8 +4,7 @@ The oxcatalyst checkout declares each harness in harnesses.toml:
 
     [[harnesses]]
     id = "claude"
-    manifest = "harnesses/claude/harness.toml"
-    platforms = ["windows", "linux", "macos"]
+    manifest = "manifests/claude.toml"
     clean_on_install = true
 
 The manifest lists the entries that belong in the harness directory (link or copy) and the
@@ -39,7 +38,6 @@ from uuid import uuid4
 
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[2]
-PLATFORM = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
 MODES = ("link", "copy")
 MANIFEST_MODES = (*MODES, "children")
 
@@ -486,6 +484,8 @@ def declared_ids(root):
 
 
 def main(argv=None):
+    if sys.platform != "win32":
+        sys.exit("oxcatalyst supports native Windows only")
     parser = argparse.ArgumentParser(prog="oxcatalyst", description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=os.environ.get("OXCATALYST_ROOT", DEFAULT_ROOT))
     actions = parser.add_subparsers(dest="action", required=True)

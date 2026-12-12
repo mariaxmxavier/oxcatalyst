@@ -1,6 +1,6 @@
 /**
  * Conformance tests for the Claude Code harness: settings.json against the vendored schema and the
- * shared renders (hooks, permissions), every hook through run.mjs with its fixtures, and the
+ * shared renders (hooks, permissions), every hook through run-claude.mjs with its fixtures, and the
  * shared skill and agent catalog.
  */
 import { describe, expect, test } from "bun:test";
@@ -11,7 +11,7 @@ import Ajv from "ajv";
 import { buildEvent, cleanup, fixturesFor, runHook, tempDir, writeFiles } from "./hook-fixtures.ts";
 import {
   boundTo,
-  CLAUDE_DIR,
+  HOOKS_DIR,
   CLAUDE_SCHEMAS,
   CLAUDE_SETTINGS,
   ROOT,
@@ -98,7 +98,7 @@ describe("permissions render", () => {
 
 describe("hooks", () => {
   const configDir = mkdtempSync(join(tmpdir(), "claude-harness-"));
-  symlinkSync(join(CLAUDE_DIR, "hooks"), join(configDir, "hooks"), process.platform === "win32" ? "junction" : "dir");
+  symlinkSync(HOOKS_DIR, join(configDir, "hooks"), process.platform === "win32" ? "junction" : "dir");
 
   const registered = new Map<string, string>();
   for (const [event, groups] of Object.entries(settings.hooks as Record<string, any[]>)) {
@@ -160,7 +160,7 @@ describe("hooks", () => {
   }
 
   test("malformed input fails open", () => {
-    const result = Bun.spawnSync(["node", join(CLAUDE_DIR, "hooks/run.mjs"), "uv-preference"], {
+    const result = Bun.spawnSync(["node", join(HOOKS_DIR, "run-claude.mjs"), "uv-preference"], {
       stdin: new TextEncoder().encode("not json"),
     });
     expect(result.exitCode).toBe(0);
@@ -168,17 +168,28 @@ describe("hooks", () => {
   });
 
   test("unknown hook id fails open", () => {
-    const result = Bun.spawnSync(["node", join(CLAUDE_DIR, "hooks/run.mjs"), "../escape"], {
+    const result = Bun.spawnSync(["node", join(HOOKS_DIR, "run-claude.mjs"), "../escape"], {
       stdin: new TextEncoder().encode("{}"),
     });
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString()).toBe("");
   });
+
+  test("helper modules beside the checks are not runnable as hook ids", () => {
+    for (const id of ["message", "notification", "run-codex", "notify-codex"]) {
+      const result = Bun.spawnSync(["node", join(HOOKS_DIR, "run-claude.mjs"), id], {
+        stdin: new TextEncoder().encode('{"hook_event_name":"Stop"}'),
+      });
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout.toString()).toBe("");
+      expect(result.stderr.toString()).toContain("invalid hook id");
+    }
+  });
 });
 
 describe("catalog", () => {
-  const skillsDir = join(ROOT, "shared/skills");
-  const agentsDir = join(ROOT, "shared/agents");
+  const skillsDir = join(ROOT, "skills");
+  const agentsDir = join(ROOT, "agents");
 
   test("every skill folder has SKILL.md whose name matches the folder", () => {
     for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {

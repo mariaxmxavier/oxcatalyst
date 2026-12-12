@@ -2,8 +2,8 @@ import { test, expect } from 'bun:test';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { check } from '../../shared/hooks/checks/python-format.mjs';
-import { editedPythonFiles } from '../../shared/hooks/python-files.mjs';
+import { check } from '../../hooks/python-format.mjs';
+import { editedPythonFiles } from '../../hooks/python-files.mjs';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../../scripts/harness/lib.ts';
 
@@ -40,7 +40,7 @@ test('docstring inspection keeps nested function control flow and Args sections 
     writeFileSync(file, `"""Example module."""\n\ndef outer(value):\n    """Perform work.\n\n    Args:\n        value: A value.\n    """\n    def inner():\n        """Return a value.\n\n        Returns:\n            A value.\n        """\n        return 1\n    inner()\n\ndef misplaced(value):\n    """Perform work.\n\n    Args:\n        other: Other value.\n\n    Returns:\n        value: Not an argument entry.\n    """\n`);
     const python = Bun.which('python3') ?? Bun.which('python');
     expect(python).toBeTruthy();
-    const result = spawnSync(python!, [join(ROOT, 'shared/hooks/python-docstrings.py'), file], { encoding: 'utf8' });
+    const result = spawnSync(python!, [join(ROOT, 'hooks/python-docstrings.py'), file], { encoding: 'utf8' });
     expect(result.status).toBe(0);
     expect(result.stdout).not.toContain('outer: missing Returns');
     expect(result.stdout).toContain('misplaced: missing Args entry for value');

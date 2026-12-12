@@ -1,22 +1,24 @@
 # Architecture
 
 oxcatalyst is a declarative source of truth for AI coding assistant configuration plus the engine
-that deploys it. It depends on no other repository. Runtime tools (bun, node, python 3.11+) are
+that deploys it. It depends on no other repository and supports native Windows only. Runtime tools (bun, node, python 3.11+) are
 pinned in `mise.toml`.
 
 ## Tree
 
 ```text
-shared/            harness-neutral content
-  agents/          subagent definitions (rendered to Codex TOML)
-  skills/          skills linked into every harness
-  hooks/           inventory.yaml (declaration) and checks/*.mjs (behaviour)
-  policies/        permissions.yaml (permission intent)
-  instructions/    AGENTS.md operating manual, linked into every harness
-harnesses/
-  claude/          harness.toml image, CLAUDE.md, settings.json, keybindings, hooks adapter,
-                   statusline, mods, workflows, vendored schemas
-  codex/           harness.toml image, config.toml, hooks.json, hooks adapter, agents, schemas
+agents/            agent definitions (<name>.md) and rendered Codex TOML (<name>.toml)
+skills/            one folder per skill, linked into every harness
+hooks/             inventory.yaml (declaration), <id>.mjs checks, helpers, run-claude.mjs and
+                   run-codex.mjs adapters, notify-codex.mjs, rendered codex.hooks.json
+instructions/      AGENTS.md operating manual (every harness) and CLAUDE.md (Claude entry point)
+policies/          permissions.yaml (permission intent)
+workflows/         Claude Code workflows
+statusline/        Claude Code status line
+plugins/           Claude Code plugins (agent-rows mod)
+config/            claude.settings.json, claude.keybindings.json, codex.config.toml
+manifests/         claude.toml and codex.toml deploy images
+schemas/           vendored schemas: claude-code-*, codex-hooks.*, codex-config.*
 harnesses.toml     registry of harnesses and their clean_on_install flag
 scripts/harness/   renderers, scaffolder (new) and schema sync (TypeScript on bun)
 scripts/deploy/    agent_harness.py, the deploy engine
@@ -25,12 +27,17 @@ tests/harness/     bun tests and fixtures
 tests/deploy/      unittest suite for the deploy engine
 ```
 
-Generated files (`settings.json` hooks and permissions, `hooks.json`, `harnesses/codex/agents/*.toml`)
-are rendered from `shared/` by `bun run render`; `bun run check` fails when they drift.
+Layout rule: each component kind has exactly one top-level folder with no sub-folders per type or
+harness. Harness-specific variants are distinguished by file name or by the manifest that deploys them.
+Hook adapters run only ids listed in `hooks/inventory.yaml`, so helpers beside the checks are never
+run as checks.
+
+Generated files (`settings.json` hooks and permissions, `hooks.json`, `agents/*.toml`)
+are rendered from `hooks/inventory.yaml`, `policies/` and `agents/*.md` by `bun run render`; `bun run check` fails when they drift.
 
 ## Deploy contract
 
-`harnesses.toml` registers each harness with `id`, `manifest` (`harnesses/<id>/harness.toml`) and
+`harnesses.toml` registers each harness with `id`, `manifest` (`manifests/<id>.toml`) and
 `clean_on_install`. A manifest (`version = 1`) lists `[[entries]]` with `name`, `source` (relative to
 the repository root) and `mode`:
 
@@ -47,8 +54,8 @@ The repository root comes from the script location or `OXCATALYST_ROOT`.
 
 ## Hook split
 
-The 13 hook checks in `shared/hooks/checks/*.mjs` encode policy text, file checks and notifications.
-They and `inventory.yaml` (the declaration) stay here; the harness adapters (`hooks/run.mjs`) run them.
+The 13 hook checks in `hooks/*.mjs` encode policy text, file checks and notifications.
+They and `inventory.yaml` (the declaration) stay here; the harness adapters (`hooks/run-claude.mjs`, `hooks/run-codex.mjs`) run them.
 Reusable handlers (`oxide-shell hook claude-pre-tool-use`, `rtk`) belong to oxide, which merges its
 own hook entries into `settings.json` and `hooks.json` idempotently after `oxcatalyst install`.
 Moving oxide's hook declarations here would make oxcatalyst depend on oxide, so it is deferred:
@@ -56,8 +63,8 @@ a copy-mode re-deploy resets the oxide and rtk hooks until `oxide install` runs 
 
 ## Planned
 
-* `harnesses/copilot/`: a third harness image.
+* `manifests/copilot.toml`: a third harness image.
 * `mcp/`: shared MCP server configuration.
-* `shared/knowledge/`: shared context documents.
+* `knowledge/`: shared context documents.
 
 These are not created while empty.

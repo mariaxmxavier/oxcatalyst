@@ -8,7 +8,7 @@ resource: /AGENTS.md
 # Oxcatalyst repository commands
 
 Run commands from the repository root. The portable operating manual is in
-`shared/instructions/AGENTS.md`; follow it alongside these project-specific instructions.
+`instructions/AGENTS.md`; follow it alongside these project-specific instructions.
 
 - `bun run check` checks generated Claude settings, Codex hooks and Codex agents, then runs the
   `tests/harness` suite and the deploy-engine tests. `bun run test` runs the harness suite and

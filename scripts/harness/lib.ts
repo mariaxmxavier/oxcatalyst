@@ -1,18 +1,23 @@
 /**
  * Shared helpers for the harness scripts and tests: repository paths, JSON I/O, and the pure
- * functions that turn shared intent (shared/hooks/inventory.yaml, shared/policies/
+ * functions that turn shared intent (hooks/inventory.yaml, policies/
  * permissions.yaml) into Claude Code settings. Readers parse and validate; renderers are pure.
  */
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const ROOT = resolve(import.meta.dir, "../..");
-export const CLAUDE_DIR = join(ROOT, "harnesses/claude");
-export const CODEX_DIR = join(ROOT, "harnesses/codex");
-export const CLAUDE_SETTINGS = join(CLAUDE_DIR, "settings.json");
-export const CLAUDE_SCHEMAS = join(CLAUDE_DIR, "schemas");
-export const INVENTORY = join(ROOT, "shared/hooks/inventory.yaml");
-export const PERMISSIONS = join(ROOT, "shared/policies/permissions.yaml");
+export const CONFIG_DIR = join(ROOT, "config");
+export const HOOKS_DIR = join(ROOT, "hooks");
+export const AGENTS_DIR = join(ROOT, "agents");
+export const SCHEMAS_DIR = join(ROOT, "schemas");
+export const MANIFESTS_DIR = join(ROOT, "manifests");
+export const CLAUDE_SETTINGS = join(CONFIG_DIR, "claude.settings.json");
+export const CLAUDE_KEYBINDINGS = join(CONFIG_DIR, "claude.keybindings.json");
+export const CODEX_CONFIG = join(CONFIG_DIR, "codex.config.toml");
+export const CLAUDE_SCHEMAS = SCHEMAS_DIR;
+export const INVENTORY = join(HOOKS_DIR, "inventory.yaml");
+export const PERMISSIONS = join(ROOT, "policies/permissions.yaml");
 
 export type HookIntent = {
   id: string;
@@ -101,7 +106,7 @@ const handlerExtras = (hook: HookIntent) => ({
 });
 
 export const claudeHookCommand = (id: string) =>
-  `node "\${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs" ${id}`;
+  `node "\${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run-claude.mjs" ${id}`;
 
 export function renderClaudeHooks(hooks: HookIntent[]) {
   return groupHooks(hooks, "claude", (hook) => ({
@@ -111,24 +116,24 @@ export function renderClaudeHooks(hooks: HookIntent[]) {
   }));
 }
 
-export const CODEX_HOOKS = join(CODEX_DIR, "hooks.json");
-export const CODEX_SCHEMAS = join(CODEX_DIR, "schemas");
+export const CODEX_HOOKS = join(HOOKS_DIR, "codex.hooks.json");
+export const CODEX_SCHEMAS = SCHEMAS_DIR;
 
 /**
  * POSIX command for a Codex hook. Node resolves $CODEX_HOME (default ~/.codex) itself, so the
  * same string works under any shell. `|| true` and the wrapper keep a missing runtime fail-open.
  */
 export const codexHookCommand = (id: string) =>
-  `node -e "require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hook-adapters','oxcatalyst','run.mjs'),'${id}'],{stdio:'inherit'})" || true`;
+  `node -e "require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hooks','run-codex.mjs'),'${id}'],{stdio:'inherit'})" || true`;
 
 /** Run cmd syntax through PowerShell's native-command invocation on Windows. */
 export const codexHookCommandWindows = (id: string) =>
-  `cmd /c 'if defined CODEX_HOME (node "%CODEX_HOME%\\hook-adapters\\oxcatalyst\\run.mjs" ${id}) else (node "%USERPROFILE%\\.codex\\hook-adapters\\oxcatalyst\\run.mjs" ${id}) & if errorlevel 1 exit /b 0'`;
+  `cmd /c 'if defined CODEX_HOME (node "%CODEX_HOME%\\hooks\\run-codex.mjs" ${id}) else (node "%USERPROFILE%\\.codex\\hooks\\run-codex.mjs" ${id}) & if errorlevel 1 exit /b 0'`;
 
-/** The whole of harnesses/codex/hooks.json. */
+/** The whole of hooks/codex.hooks.json. */
 export function renderCodexHooks(hooks: HookIntent[]) {
   return {
-    description: "Oxcatalyst-managed Codex hooks. Rendered from shared/hooks/inventory.yaml by `bun run render:codex-hooks`; do not edit.",
+    description: "Oxcatalyst-managed Codex hooks. Rendered from hooks/inventory.yaml by `bun run render:codex-hooks`; do not edit.",
     hooks: groupHooks(hooks, "codex", (hook) => ({
       type: "command",
       command: codexHookCommand(hook.id),

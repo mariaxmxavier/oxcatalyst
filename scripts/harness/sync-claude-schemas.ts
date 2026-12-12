@@ -5,19 +5,19 @@
  *   bun run sync:claude-schemas 2.1.326    a specific version
  *   bun run check:claude-schemas           regenerate the recorded version and compare
  *
- * Outputs in harnesses/claude/schemas/:
+ * Outputs in schemas/:
  *   claude-code-settings.schema.json  settings schema published at json.schemastore.org
  *   claude-code-keybindings.schema.json  keybindings.json schema published at json.schemastore.org
  *   claude-code-hooks.schema.json     hook input/output contract per event, generated from the
  *                                     hook types of @anthropic-ai/claude-agent-sdk whose
  *                                     package.json declares the same claudeCodeVersion
- *   source.json                       versions and URLs the files were produced from
- * The README version marker is rewritten to match. Nothing is written unless every step succeeds.
+ *   claude-code.source.json           versions and URLs the files were produced from
+ * The docs/claude.md version marker is rewritten to match. Nothing is written unless every step succeeds.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { CLAUDE_DIR, CLAUDE_SCHEMAS, formatJson, readJson } from "./lib.ts";
+import { CLAUDE_SCHEMAS, ROOT, formatJson, readJson } from "./lib.ts";
 
 const REGISTRY = "https://registry.npmjs.org";
 const CLI_PACKAGE = "@anthropic-ai/claude-code";
@@ -26,7 +26,7 @@ const SETTINGS_SCHEMA_URL = "https://json.schemastore.org/claude-code-settings.j
 const KEYBINDINGS_SCHEMA_URL = "https://json.schemastore.org/claude-code-keybindings.json";
 // schemastore files are unversioned, so --check only warns when they change upstream.
 const UNVERSIONED = new Set(["claude-code-settings.schema.json", "claude-code-keybindings.schema.json"]);
-const README = join(CLAUDE_DIR, "README.md");
+const README = join(ROOT, "docs/claude.md");
 const MARKER = /(<!-- claude-code-version -->)[^<]*(<!-- \/claude-code-version -->)/;
 
 type Schema = Record<string, unknown>;
@@ -207,13 +207,13 @@ async function build(claudeCode: string) {
     "claude-code-hooks.schema.json": formatJson(hooks),
     "claude-code-settings.schema.json": formatJson(settings),
     "claude-code-keybindings.schema.json": formatJson(keybindings),
-    "source.json": formatJson(source),
+    "claude-code.source.json": formatJson(source),
   };
 }
 
 const check = process.argv.includes("--check");
 const requested = process.argv.slice(2).find((arg) => !arg.startsWith("-"));
-const sourceFile = join(CLAUDE_SCHEMAS, "source.json");
+const sourceFile = join(CLAUDE_SCHEMAS, "claude-code.source.json");
 
 const version = check
   ? (readJson(sourceFile).claudeCode as string)

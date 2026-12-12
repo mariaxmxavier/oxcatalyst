@@ -1,20 +1,20 @@
 /**
- * Conformance test for harnesses/claude/keybindings.json (installed as ~/.claude/keybindings.json).
+ * Conformance test for config/claude.keybindings.json (installed as ~/.claude/keybindings.json).
  *
  * Validates the file against the keybindings schema vendored by scripts/harness/sync-claude-schemas.ts,
- * and pins the intent documented in harnesses/claude/keybindings.md: Ctrl+F toggles the
+ * and pins the intent documented in instructions/keybindings.md: Ctrl+F toggles the
  * transcript (details) view in the Global context, Ctrl+O keeps its default, and no reserved
  * shortcut is rebound.
  */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import Ajv from "ajv";
-import { CLAUDE_DIR, CLAUDE_SCHEMAS, readJson } from "../../scripts/harness/lib.ts";
+import { CLAUDE_KEYBINDINGS, CLAUDE_SCHEMAS, readJson } from "../../scripts/harness/lib.ts";
 
 type Block = { context: string; bindings: Record<string, string | null> };
 
-const keybindings = readJson(join(CLAUDE_DIR, "keybindings.json")) as { $schema?: string; bindings: Block[] };
-const source = readJson(join(CLAUDE_SCHEMAS, "source.json"));
+const keybindings = readJson(CLAUDE_KEYBINDINGS) as { $schema?: string; bindings: Block[] };
+const source = readJson(join(CLAUDE_SCHEMAS, "claude-code.source.json"));
 
 // Keys Claude Code never lets a binding take (https://code.claude.com/docs/en/keybindings#reserved-shortcuts).
 const RESERVED = ["ctrl+c", "ctrl+d", "ctrl+m", "ctrl+[", "ctrl+i", "ctrl+h"];

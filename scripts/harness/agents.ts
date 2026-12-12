@@ -1,7 +1,7 @@
 /**
- * Pure logic for the shared agent catalog (shared/agents/<name>.md): parse one agent file, decide
+ * Pure logic for the shared agent catalog (agents/<name>.md): parse one agent file, decide
  * which harnesses install it, render the Codex custom-agent TOML, and plan how the checked-in
- * harnesses/codex/agents/ directory must change. No file I/O; render-codex-agents.ts does that.
+ * agents/ directory must change. No file I/O; render-codex-agents.ts does that.
  *
  * Harness opt-out: frontmatter `metadata.harnesses` lists the harnesses that install the agent, for
  * example `metadata: { harnesses: [claude] }`. Without it the agent goes to every harness. Claude
@@ -18,7 +18,7 @@ export type SharedAgent = {
   harnesses: Harness[];
 };
 
-/** One change to harnesses/codex/agents/, keyed by file name (`<name>.toml`). */
+/** One change to agents/, keyed by file name (`<name>.toml`). */
 export type CodexAgentAction =
   | { file: string; kind: "write"; content: string }
   | { file: string; kind: "remove"; reason: string }

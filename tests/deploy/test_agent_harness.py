@@ -25,7 +25,7 @@ mode = "copy"
 
 [[entries]]
 name = "skills"
-source = "shared/skills"
+source = "skills"
 mode = "link"
 
 [runtime]
@@ -42,14 +42,14 @@ class AgentHarnessTests(unittest.TestCase):
         self.home.mkdir()
         self.root = base / "checkout"
         (self.root / "harness").mkdir(parents=True)
-        (self.root / "shared/skills/demo").mkdir(parents=True)
+        (self.root / "skills/demo").mkdir(parents=True)
         (self.root / "harness/CLAUDE.md").write_text("instructions\n", encoding="utf-8")
         (self.root / "harness/settings.json").write_text('{"tui": "fullscreen"}\n', encoding="utf-8")
-        (self.root / "shared/skills/demo/SKILL.md").write_text("---\nname: demo\n---\n", encoding="utf-8")
+        (self.root / "skills/demo/SKILL.md").write_text("---\nname: demo\n---\n", encoding="utf-8")
         (self.root / "harness/harness.toml").write_text(MANIFEST, encoding="utf-8")
         (self.root / "harnesses.toml").write_text(
             '[[harnesses]]\nid = "claude"\n'
-            'manifest = "harness/harness.toml"\nplatforms = ["windows","linux","macos"]\n',
+            'manifest = "harness/harness.toml"\n',
             encoding="utf-8",
         )
         self.env = {
@@ -89,7 +89,7 @@ class AgentHarnessTests(unittest.TestCase):
         result = self.invoke("apply")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.target / "CLAUDE.md").is_symlink())
-        self.assertEqual((self.target / "skills").resolve(), (self.root / "shared/skills").resolve())
+        self.assertEqual((self.target / "skills").resolve(), (self.root / "skills").resolve())
         settings = self.target / "settings.json"
         self.assertFalse(settings.is_symlink())
         self.assertEqual(settings.read_text(), '{"tui": "fullscreen"}\n')
@@ -164,7 +164,7 @@ class AgentHarnessTests(unittest.TestCase):
 
     def test_rejects_entry_escaping_the_checkout(self):
         manifest = self.root / "harness/harness.toml"
-        manifest.write_text(MANIFEST.replace('source = "shared/skills"', 'source = "../outside"'),
+        manifest.write_text(MANIFEST.replace('source = "skills"', 'source = "../outside"'),
                             encoding="utf-8")
         result = self.invoke("apply")
         self.assertEqual(result.returncode, 1)
@@ -179,7 +179,7 @@ class AgentHarnessTests(unittest.TestCase):
         self.assertTrue(all(state in ("ok", "foreign") for state, *_ in entries), result.stdout)
         registry = tomllib.loads((ROOT / "harnesses.toml").read_text(encoding="utf-8"))
         self.assertEqual([h["id"] for h in registry["harnesses"]], ["claude", "codex"])
-        manifest = tomllib.loads((ROOT / "harnesses/claude/harness.toml").read_text(encoding="utf-8"))
+        manifest = tomllib.loads((ROOT / "manifests/claude.toml").read_text(encoding="utf-8"))
         for entry in manifest["entries"]:
             with self.subTest(entry=entry["name"]):
                 path = self.target / entry["name"]
@@ -212,7 +212,7 @@ class AgentHarnessTests(unittest.TestCase):
     def use_children_skills(self, target=None):
         mode = 'mode = "children"\n' + (f'target = "{target}"\n' if target else "")
         (self.root / "harness/harness.toml").write_text(
-            MANIFEST.replace('source = "shared/skills"\nmode = "link"\n', 'source = "shared/skills"\n' + mode),
+            MANIFEST.replace('source = "skills"\nmode = "link"\n', 'source = "skills"\n' + mode),
             encoding="utf-8",
         )
 
@@ -329,21 +329,21 @@ class AgentHarnessTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         skills = self.target / "skills"
         self.assertFalse(skills.is_symlink())
-        self.assertEqual((skills / "demo").resolve(), (self.root / "shared/skills/demo").resolve())
+        self.assertEqual((skills / "demo").resolve(), (self.root / "skills/demo").resolve())
         self.assertFalse((skills / "synced").exists())
         self.assertIn("skills/synced/account/SKILL.md", self.backed_up())
-        self.assertFalse((self.root / "shared/skills/synced").exists())
+        self.assertFalse((self.root / "skills/synced").exists())
         self.assert_in_sync()
 
     def test_children_replace_a_whole_folder_link(self):
         self.target.mkdir()
-        (self.target / "skills").symlink_to(self.root / "shared/skills", target_is_directory=True)
+        (self.target / "skills").symlink_to(self.root / "skills", target_is_directory=True)
         self.use_children_skills()
         result = self.invoke("clean")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.target / "skills").is_symlink())
         self.assertTrue((self.target / "skills/demo").is_symlink())
-        self.assertTrue((self.root / "shared/skills/demo/SKILL.md").is_file())
+        self.assertTrue((self.root / "skills/demo/SKILL.md").is_file())
         self.assert_in_sync()
 
     def test_clean_moves_unmanaged_items_from_external_children_folder(self):

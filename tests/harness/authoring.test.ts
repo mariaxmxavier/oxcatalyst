@@ -6,10 +6,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { CLAUDE_DIR, ROOT } from "../../scripts/harness/lib.ts";
+import { ROOT } from "../../scripts/harness/lib.ts";
 
-const SKILLS = join(ROOT, "shared/skills");
-const WORKFLOWS = join(CLAUDE_DIR, "workflows");
+const SKILLS = join(ROOT, "skills");
+const WORKFLOWS = join(ROOT, "workflows");
 const AUTHORING = join(SKILLS, "harness-authoring");
 
 function walk(dir: string): string[] {
@@ -28,7 +28,7 @@ function frontmatter(path: string) {
 
 describe("scaffolded items", () => {
   test("no TODO(new) placeholder is left outside the templates", () => {
-    const roots = ["shared/agents", "shared/skills", "shared/hooks", "harnesses/claude/workflows", "tests/harness/fixtures/hooks"];
+    const roots = ["agents", "skills", "hooks", "workflows", "tests/harness/fixtures/hooks"];
     const left = roots
       .flatMap((root) => walk(join(ROOT, root)))
       .filter((path) => !path.startsWith(AUTHORING))

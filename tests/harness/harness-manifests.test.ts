@@ -1,25 +1,25 @@
 /**
- * Manifest tests for every harness image (harnesses/<harness>/harness.toml): each [[entries]]
+ * Manifest tests for every harness image (manifests/<harness>.toml): each [[entries]]
  * source exists in the checkout, entry names are unique per harness, and all harnesses install
  * AGENTS.md from the one shared operating manual.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLAUDE_DIR, CODEX_DIR, ROOT } from "../../scripts/harness/lib.ts";
+import { MANIFESTS_DIR, ROOT } from "../../scripts/harness/lib.ts";
 
 type Entry = { name: string; source: string; mode: string; target?: string };
 
-const SHARED_INSTRUCTIONS = "shared/instructions/AGENTS.md";
+const SHARED_INSTRUCTIONS = "instructions/AGENTS.md";
 const manifests: Record<string, Entry[]> = Object.fromEntries(
-  Object.entries({ claude: CLAUDE_DIR, codex: CODEX_DIR }).map(([harness, dir]) => [
+  ["claude", "codex"].map((harness) => [
     harness,
-    (Bun.TOML.parse(readFileSync(join(dir, "harness.toml"), "utf8")) as { entries: Entry[] }).entries,
+    (Bun.TOML.parse(readFileSync(join(MANIFESTS_DIR, `${harness}.toml`), "utf8")) as { entries: Entry[] }).entries,
   ]),
 );
 
 for (const [harness, entries] of Object.entries(manifests)) {
-  describe(`${harness} harness.toml`, () => {
+  describe(`manifests/${harness}.toml`, () => {
     test("every entry source exists in the repository", () => {
       const missing = entries.filter((entry) => !existsSync(join(ROOT, entry.source)));
       expect(missing.map((entry) => `${entry.name} <- ${entry.source}`)).toEqual([]);
@@ -35,18 +35,18 @@ for (const [harness, entries] of Object.entries(manifests)) {
 describe("codex parity", () => {
   test("skills are child links into ~/.agents/skills, and the generated agents folder is linked", () => {
     expect(manifests.codex.find((entry) => entry.name === "skills")).toMatchObject({
-      source: "shared/skills",
+      source: "skills",
       mode: "children",
       target: "${HOME}/.agents/skills",
     });
     expect(manifests.codex.find((entry) => entry.name === "agents/oxcatalyst")).toMatchObject({
-      source: "harnesses/codex/agents",
+      source: "agents",
       mode: "link",
     });
   });
 
   test("every shared skill folder has a SKILL.md named after the folder, so the children link reaches it", () => {
-    const skillsDir = join(ROOT, "shared/skills");
+    const skillsDir = join(ROOT, "skills");
     const folders = readdirSync(skillsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith("."));
     expect(folders.length).toBeGreaterThan(0);
     const names: string[] = [];

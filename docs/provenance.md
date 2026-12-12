@@ -12,8 +12,8 @@ the moved paths. The two histories were joined with `--allow-unrelated-histories
 
 | Source path | Path here |
 |---|---|
-| dotfiles `ai/shared/` | `shared/` |
-| dotfiles `ai/harnesses/` | `harnesses/` |
+| dotfiles `ai/shared/<kind>/` | `<kind>/` (agents, skills, hooks, instructions, policies) |
+| dotfiles `ai/harnesses/<harness>/` | `config/`, `manifests/`, `schemas/`, `hooks/`, `statusline/`, `plugins/`, `workflows/`, `instructions/` (by kind; harness in the file name) |
 | dotfiles `tests/ai/` | `tests/harness/` |
 | dotfiles `scripts/harness/`, `package.json`, `bun.lock`, `mise.toml`, `AGENTS.md` | same path |
 | dotfiles `links.toml` `[[harnesses]]` blocks | `harnesses.toml` |

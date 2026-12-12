@@ -1,6 +1,6 @@
 /**
- * Render the generated keys of harnesses/claude/settings.json: `hooks` from
- * shared/hooks/inventory.yaml and `permissions` from shared/policies/permissions.yaml.
+ * Render the generated keys of config/claude.settings.json: `hooks` from
+ * hooks/inventory.yaml and `permissions` from policies/permissions.yaml.
  * Every other key is kept as written. With --check, exit 1 when the file is out of date.
  */
 import { readFileSync, writeFileSync } from "node:fs";

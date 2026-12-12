@@ -1,5 +1,5 @@
 /**
- * Render harnesses/codex/hooks.json from the `codex` matchers in shared/hooks/inventory.yaml.
+ * Render hooks/codex.hooks.json from the `codex` matchers in hooks/inventory.yaml.
  * With --check, exit 1 when the file is out of date.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

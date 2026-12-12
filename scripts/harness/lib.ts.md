@@ -1,11 +1,11 @@
 ---
 type: Source File
 title: "lib.ts"
-description: "Shared helpers for the harness scripts and tests: repository paths, JSON I/O, and the pure functions that turn shared intent (shared/hooks/inventory.yaml, shared/policies/ permissions.yaml) into Claude Code settings."
+description: "Shared helpers for the harness scripts and tests: repository paths, JSON I/O, and the pure functions that turn shared intent (hooks/inventory.yaml, policies/ permissions.yaml) into Claude Code settings."
 resource: /scripts/harness/lib.ts
 timestamp: 2026-11-29T00:00:00Z
 ---
 
 # lib.ts
 
-Shared helpers for the harness scripts and tests: repository paths, JSON I/O, and the pure functions that turn shared intent (shared/hooks/inventory.yaml, shared/policies/ permissions.yaml) into Claude Code settings.
+Shared helpers for the harness scripts and tests: repository paths, JSON I/O, and the pure functions that turn shared intent (hooks/inventory.yaml, policies/ permissions.yaml) into Claude Code settings.

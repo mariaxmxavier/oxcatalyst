@@ -7,13 +7,13 @@ import {
   rmSync,
 } from "node:fs";
 import { join } from "node:path";
-import { CODEX_DIR, formatJson } from "./lib.ts";
-import { isManagedCodexSchemaFile, stageCodexSchemaFiles } from "./schema-sync-files.ts";
+import { ROOT, SCHEMAS_DIR, formatJson } from "./lib.ts";
+import { CODEX_SCHEMA_PREFIX as P, isManagedCodexSchemaFile, stageCodexSchemaFiles } from "./schema-sync-files.ts";
 
 const API = "https://api.github.com/repos/openai/codex";
 const GENERATED = "codex-rs/hooks/schema/generated";
-const schemasDir = join(CODEX_DIR, "schemas");
-const backupDir = join(CODEX_DIR, "schemas.previous");
+const schemasDir = SCHEMAS_DIR;
+const backupDir = join(ROOT, "schemas.previous");
 const check = process.argv.includes("--check");
 const requested = process.argv.slice(2).find((arg) => !arg.startsWith("-"));
 const regex = /^rust-v(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)$/;
@@ -59,11 +59,11 @@ async function makeSet(tag: string, recordedRevision?: string) {
     if (!value || typeof value !== "object" || value.type !== "object" || !value.title) {
       throw new Error(`${tag}/${file.name} is not a JSON object schema`);
     }
-    output.set(file.name, formatJson(value));
+    output.set(`${P}${file.name}`, formatJson(value));
   }
   if (output.size !== files.length || output.size < 10) throw new Error(`${tag} schema set is unexpectedly small`);
-  output.set("VERSION", `${tag}\n`);
-  output.set("source.json", formatJson({
+  output.set(`${P}VERSION`, `${tag}\n`);
+  output.set(`${P}source.json`, formatJson({
     repository: "openai/codex",
     tag,
     revision,
@@ -79,13 +79,13 @@ function compare(files: Map<string, string>) {
     const path = join(schemasDir, name);
     const current = existsSync(path) ? readFileSync(path, "utf8").replace(/\r\n/g, "\n") : "";
     if (current === content) continue;
-    console.error(`stale: harnesses/codex/schemas/${name}`);
+    console.error(`stale: schemas/${name}`);
     stale = true;
   }
   if (existsSync(schemasDir)) {
     for (const name of readdirSync(schemasDir)) {
       if (files.has(name) || !isManagedCodexSchemaFile(name)) continue;
-      console.error(`stale extra: harnesses/codex/schemas/${name}`);
+      console.error(`stale extra: schemas/${name}`);
       stale = true;
     }
   }
@@ -93,7 +93,7 @@ function compare(files: Map<string, string>) {
 }
 
 function commit(files: Map<string, string>) {
-  const parent = join(CODEX_DIR, ".schema-sync-");
+  const parent = join(ROOT, ".schema-sync-");
   const staging = mkdtempSync(parent);
   try {
     stageCodexSchemaFiles(schemasDir, staging, files);
@@ -111,11 +111,11 @@ function commit(files: Map<string, string>) {
   }
 }
 
-const recordedPath = join(schemasDir, "VERSION");
+const recordedPath = join(schemasDir, `${P}VERSION`);
 const recorded = existsSync(recordedPath) ? readFileSync(recordedPath, "utf8").trim() : "";
 const tag = check ? recorded : (requested ?? await latestTag());
 if (!tag) throw new Error("schema VERSION is missing; run sync without --check");
-const recordedSource = join(schemasDir, "source.json");
+const recordedSource = join(schemasDir, `${P}source.json`);
 const revision = check && existsSync(recordedSource) ? JSON.parse(readFileSync(recordedSource, "utf8")).revision : undefined;
 const files = await makeSet(tag, revision);
 if (check) {

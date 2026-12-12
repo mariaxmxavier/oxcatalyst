@@ -21,10 +21,15 @@ live only in oxcatalyst; oxide still owns execution infrastructure.
 
 | Before | After |
 |---|---|
-| `hook-adapters/dotfiles` | `hook-adapters/oxcatalyst` |
+| `hook-adapters/dotfiles`, later `hook-adapters/oxcatalyst` | removed; Codex runs `$CODEX_HOME/hooks/run-codex.mjs` |
 | `agents/dotfiles` | `agents/oxcatalyst` |
 | `dotfiles hook` (stderr prefix) | `oxcatalyst hook` |
 | `DOTFILES_ROOT` for the harness engine | `OXCATALYST_ROOT` |
+| `~/.claude/hooks/run.mjs` | `~/.claude/hooks/run-claude.mjs` |
+
+After the flat-layout restructure (one top-level folder per component kind), existing links point
+at removed folders such as `shared/` and `harnesses/`. Run `oxcatalyst install` once to repair them;
+the stale `$CODEX_HOME/hook-adapters/` folder is moved to the backup folder as an extra.
 
 ## Known limitation
 

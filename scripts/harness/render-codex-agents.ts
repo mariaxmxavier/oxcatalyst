@@ -1,21 +1,22 @@
 /**
- * Renders harnesses/codex/agents/<name>.toml from the shared agents in shared/agents/*.md.
+ * Renders agents/<name>.toml beside each agent definition agents/<name>.md.
  * Agents whose frontmatter `metadata.harnesses` leaves out `codex` get no TOML, and a TOML left
  * behind for one is removed. `--check` writes nothing and exits 1 when the directory is stale.
- * The decisions live in agents.ts; this file only reads and writes the two directories.
+ * The decisions live in agents.ts; this file only reads and writes agents/.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { planCodexAgents, parseAgent } from "./agents.ts";
-import { ROOT } from "./lib.ts";
+import { AGENTS_DIR } from "./lib.ts";
 
-const shared = join(ROOT, "shared/agents");
-const generated = join(ROOT, "harnesses/codex/agents");
+const shared = AGENTS_DIR;
+const generated = AGENTS_DIR;
 const check = process.argv.includes("--check");
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
-const show = (file: string) => `harnesses/codex/agents/${file}`;
+const show = (file: string) => `agents/${file}`;
 
 const agents = [...new Bun.Glob("*.md").scanSync({ cwd: shared, onlyFiles: true })]
+  .filter((file) => file !== "README.md" && file !== "index.md" && !file.endsWith(".toml.md"))
   .sort()
   .map((file) => parseAgent(read(join(shared, file)), join(shared, file)));
 if (!agents.length) throw new Error(`no shared agents found in ${shared}`);
