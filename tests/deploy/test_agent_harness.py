@@ -120,7 +120,12 @@ class AgentHarnessTests(unittest.TestCase):
 
         preview = self.invoke("clean", "--dry-run")
         self.assertEqual(preview.returncode, 0, preview.stderr)
-        self.assertIn(f"backup\t{self.target / 'statusline-command.sh'}\t", preview.stdout)
+        backup_sources = [
+            Path(line.split("\t", 2)[1]).resolve()
+            for line in preview.stdout.splitlines()
+            if line.startswith("backup\t")
+        ]
+        self.assertIn((self.target / "statusline-command.sh").resolve(), backup_sources)
         self.assertTrue((self.target / "statusline-command.sh").exists())
         self.assertEqual(self.backups(), [])
 
