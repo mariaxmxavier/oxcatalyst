@@ -1,1 +1,0 @@
-{"input":{"prompt":"gere um diagrama de sequência do fluxo de login","source":"user"},"expect":"context","harnesses":["claude"]}

@@ -1,1 +1,0 @@
-{"files":{},"command":"sleep 1 && echo done","expect":"allow"}

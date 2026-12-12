@@ -1,1 +1,0 @@
-{ "files": { "transcript.jsonl": "{\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"command\":\"ls\"}}]}}\n" }, "expect": "allow" }

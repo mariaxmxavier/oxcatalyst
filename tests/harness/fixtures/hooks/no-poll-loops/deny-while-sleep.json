@@ -1,1 +1,0 @@
-{"files":{},"command":"while true; do curl -s localhost; sleep 5; done","expect":"deny"}

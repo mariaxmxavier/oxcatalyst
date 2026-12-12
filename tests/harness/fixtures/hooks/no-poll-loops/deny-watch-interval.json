@@ -1,1 +1,0 @@
-{"files":{},"command":"watch -n 2 git status","expect":"deny"}

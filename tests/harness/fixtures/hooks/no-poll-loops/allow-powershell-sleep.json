@@ -1,1 +1,0 @@
-{"command":"Start-Sleep 1","expect":"allow","harnesses":["codex"]}

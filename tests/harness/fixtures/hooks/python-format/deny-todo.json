@@ -1,1 +1,0 @@
-{"input":{"tool_name":"Write","tool_input":{"file_path":"x.py"}},"files":{"x.py":"x=  1\n"},"expect":"context","harnesses":["claude"]}

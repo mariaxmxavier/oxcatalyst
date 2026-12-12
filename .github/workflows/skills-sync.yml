@@ -1,0 +1,32 @@
+name: skills-sync
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  skills-sync:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sync mattpocock/skills
+        shell: pwsh
+        run: ./scripts/oxcatalyst.ps1 update --verbose
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: skills-sync
+          title: 'chore: weekly mattpocock/skills sync'
+          commit-message: 'chore: weekly mattpocock/skills sync'
+          delete-branch: true

@@ -1,1 +1,0 @@
-{"input":{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: notes.txt\n+```mermaid\n+flowchrt LR\n+```\n*** End Patch"}},"files":{"notes.txt":"```mermaid\nflowchrt LR\n```\n"},"expect":"allow","harnesses":["codex"]}

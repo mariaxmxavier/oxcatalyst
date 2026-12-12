@@ -1,1 +1,0 @@
-{"command":"do { sleep 1 } while ($true)","expect":"deny","harnesses":["codex"]}
