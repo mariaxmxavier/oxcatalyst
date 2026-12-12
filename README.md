@@ -11,6 +11,7 @@ and Codex (`$CODEX_HOME`, default `~/.codex`).
 * [scripts/](scripts/harness/index.md) - Renderers, scaffolder and schema sync (`scripts/harness`), deploy engine (`scripts/deploy`).
 * [docs/architecture.md](docs/architecture.md) - Tree, deploy contract, hook split and planned areas.
 * [docs/provenance.md](docs/provenance.md) - Where this repository came from.
+* [docs/migration.md](docs/migration.md) - Moving an existing workstation to this repository.
 
 ## Boundaries
 
