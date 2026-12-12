@@ -3,7 +3,7 @@
 Single source of truth for Claude Code and Codex skills on native Windows. Skills live under
 `harnesses/shared/skills/<domain>/<skill>/` (provider-only skills under `harnesses/claude/skills` or
 `harnesses/codex/skills`) and are linked globally, one directory symlink per skill. Hooks (`harnesses/shared/hooks`) and
-agents (`harnesses/claude/agents`, `harnesses/codex/agents`) are linked as folders into
+agents (`harnesses/<claude|codex>/agents`, when present) are linked as folders into
 `~/.claude/{hooks,agents}` and `~/.codex/{hooks,agents}`.
 
 | Provider | Global skills directory |

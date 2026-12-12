@@ -18,12 +18,11 @@ Interface: `run-claude.mjs <id>`, `run-codex.mjs <id>` and `notify-codex.mjs`, w
 * `codex.hooks.json` - Codex hook registrations.
 * `runtime` - Shared helpers (messages, notifications, edited files, compact state).
 * `pre-tool-use` - guard: uv-preference, npm-script-preference, no-poll-loops.
-* `post-tool-use` - format: python-format; lint: python-docstrings, mermaid-validate.
+* `post-tool-use` - format: python-format; lint: python-docstrings.
 * `session-start` - context: harness-session-start; restore: compact-restore.
 * `pre-compact` - snapshot: compact-snapshot.
 * `stop` - verify: okf-docs; notify: desktop-notify-stop.
 * `notification` - notify: desktop-notify.
-* `user-prompt-submit` - context: mermaid-prompt.
 
 ## Codex notify configuration
 

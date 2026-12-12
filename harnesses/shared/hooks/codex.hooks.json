@@ -58,13 +58,6 @@
             "commandWindows": "cmd /c 'if defined CODEX_HOME (node \"%CODEX_HOME%\\hooks\\run-codex.mjs\" python-docstrings) else (node \"%USERPROFILE%\\.codex\\hooks\\run-codex.mjs\" python-docstrings) & if errorlevel 1 exit /b 0'",
             "timeout": 10,
             "statusMessage": "Checking Python docstrings"
-          },
-          {
-            "type": "command",
-            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hooks','run-codex.mjs'),'mermaid-validate'],{stdio:'inherit'})\" || true",
-            "commandWindows": "cmd /c 'if defined CODEX_HOME (node \"%CODEX_HOME%\\hooks\\run-codex.mjs\" mermaid-validate) else (node \"%USERPROFILE%\\.codex\\hooks\\run-codex.mjs\" mermaid-validate) & if errorlevel 1 exit /b 0'",
-            "timeout": 20,
-            "statusMessage": "Checking Mermaid diagrams"
           }
         ]
       }
@@ -78,19 +71,6 @@
             "commandWindows": "cmd /c 'if defined CODEX_HOME (node \"%CODEX_HOME%\\hooks\\run-codex.mjs\" compact-snapshot) else (node \"%USERPROFILE%\\.codex\\hooks\\run-codex.mjs\" compact-snapshot) & if errorlevel 1 exit /b 0'",
             "timeout": 10,
             "statusMessage": "Saving compaction snapshot"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node -e \"require('node:child_process').spawnSync(process.execPath,[require('node:path').join(process.env.CODEX_HOME||require('node:path').join(process.env.HOME||process.env.USERPROFILE,'.codex'),'hooks','run-codex.mjs'),'mermaid-prompt'],{stdio:'inherit'})\" || true",
-            "commandWindows": "cmd /c 'if defined CODEX_HOME (node \"%CODEX_HOME%\\hooks\\run-codex.mjs\" mermaid-prompt) else (node \"%USERPROFILE%\\.codex\\hooks\\run-codex.mjs\" mermaid-prompt) & if errorlevel 1 exit /b 0'",
-            "timeout": 5,
-            "statusMessage": "Checking for diagram requests"
           }
         ]
       }

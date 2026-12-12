@@ -90,17 +90,3 @@ hooks:
     matcher: { claude: "" }
     timeout: 10
     status: Running desktop-notify-stop
-
-  - id: mermaid-validate
-    description: Block a file-edit tool that wrote a Mermaid diagram with an unknown type, unbalanced block or a renderer error.
-    event: PostToolUse
-    matcher: { claude: Write|Edit, codex: apply_patch }
-    timeout: 20
-    status: Checking Mermaid diagrams
-
-  - id: mermaid-prompt
-    description: Add model context that loads the mermaid-graph skill when a prompt asks for a diagram.
-    event: UserPromptSubmit
-    matcher: { claude: "", codex: "" }
-    timeout: 5
-    status: Checking for diagram requests

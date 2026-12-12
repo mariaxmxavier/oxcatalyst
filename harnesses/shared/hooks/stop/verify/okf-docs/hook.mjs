@@ -2,8 +2,8 @@
  * Block the end of a task until written Markdown concepts have OKF frontmatter and their folders are indexed.
  *
  * Event: Stop. Reads transcript_path (the Write tool calls of this session) and cwd.
- * Required for each created file F (repo-relative):
- *   - if F is a Markdown concept, it carries `type` in its own frontmatter
+ * Only created Markdown files are checked; any other file is ignored. For each created .md file F:
+ *   - F carries `type` in its own frontmatter
  *   - index.md in every folder from F's folder up to the repository root; the root one also needs
  *     `okf_version` in its frontmatter
  * Returns { deny } listing what is missing, or null. stop_hook_active allows, so a second Stop
@@ -71,11 +71,9 @@ export function missingDocs(cwd, paths) {
 
   for (const rel of paths) {
     const name = rel.split("/").pop();
-    if (RESERVED.has(name)) continue;
-    if (name.endsWith(".md")) {
-      const reason = documentProblem(join(cwd, rel), { needsType: true });
-      if (reason) add(rel, reason);
-    }
+    if (RESERVED.has(name) || !name.endsWith(".md")) continue;
+    const reason = documentProblem(join(cwd, rel), { needsType: true });
+    if (reason) add(rel, reason);
     const parts = rel.split("/").slice(0, -1);
     for (let i = parts.length; i >= 0; i--) folders.add(parts.slice(0, i).join("/"));
   }
