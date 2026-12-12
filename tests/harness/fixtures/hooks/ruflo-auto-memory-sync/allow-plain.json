@@ -1,7 +1,0 @@
-{
-  "input": {
-    "stop_hook_active": false
-  },
-  "expect": "allow"
-}
-

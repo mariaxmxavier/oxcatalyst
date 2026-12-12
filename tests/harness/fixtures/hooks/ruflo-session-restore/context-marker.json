@@ -1,8 +1,0 @@
-{
-  "input": {
-    "source": "startup",
-    "transcript_path": "ruflo-context.jsonl"
-  },
-  "expect": "context"
-}
-

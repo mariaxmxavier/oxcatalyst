@@ -1,5 +1,0 @@
-{
-  "expect": "allow",
-  "command": "git status"
-}
-
