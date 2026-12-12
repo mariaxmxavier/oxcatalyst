@@ -16,8 +16,8 @@ and Codex (`$CODEX_HOME`, default `~/.codex`).
 
 | Repository | Owns |
 |---|---|
-| dotfiles | Declarative workstation configuration. No AI content. |
-| dot-cli | Workstation provisioning and maintenance. No AI content. |
+| Workstation configuration repository | Declarative workstation configuration. No AI content. |
+| Workstation provisioning repository | Provisioning and maintenance. No AI content. |
 | oxcatalyst (this repository) | Agent harness: definitions, behaviour configuration and deployment. |
 | oxide | Execution infrastructure: custom shell, RTK, orchestration, telemetry. |
 
