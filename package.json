@@ -1,0 +1,11 @@
+{
+  "name": "oxcatalyst",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check-frontmatter.mjs"
+  },
+  "devDependencies": {
+    "yaml": "^2.8.0"
+  }
+}

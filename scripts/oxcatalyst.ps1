@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-  Deploy OxCatalyst skills globally for Claude Code and Codex through directory symlinks.
+  Deploy OxCatalyst skills, agents and hooks globally for Claude Code and Codex through directory symlinks.
 
 .DESCRIPTION
   oxcatalyst install   [--force] [--verbose] [--dry-run]   link every skill; add scripts/ to the user PATH
@@ -27,12 +27,14 @@ $Providers = [ordered]@{
         Target  = Join-Path $UserHome '.claude/skills'
         Homes   = @(Join-Path $UserHome '.claude')
         Erase   = @('.claude/skills', '.claude/agents', '.claude/hooks')
+        Folders = [ordered]@{ '.claude/agents' = 'claude/agents'; '.claude/hooks' = 'shared/hooks' }
     }
     codex  = @{
         Sources = @('shared/skills', 'codex/skills')
         Target  = Join-Path $UserHome '.agents/skills'
         Homes   = @((Join-Path $UserHome '.codex'), (Join-Path $UserHome '.agents'))
         Erase   = @('.agents/skills', '.codex/skills', '.codex/agents', '.codex/hooks')
+        Folders = [ordered]@{ '.codex/agents' = 'codex/agents'; '.codex/hooks' = 'shared/hooks' }
     }
 }
 
@@ -91,51 +93,56 @@ function Clear-Provider([string]$Provider) {
     }
 }
 
-# Remove managed links that are stale or dangling (top of each provider home and its skills folder).
-function Remove-Stale([string]$Provider, $Desired) {
-    $target = $Providers[$Provider].Target
-    $dirs = @($Providers[$Provider].Homes) + $target | Where-Object { Test-Path -LiteralPath $_ }
-    foreach ($item in Get-ChildItem -LiteralPath $dirs -Force) {
-        if (-not (Test-Managed $item)) { continue }
-        $want = if ((Split-Path $item.FullName) -eq $target) { $Desired[$item.Name] }
-        if ($want -and $want -eq [string]$item.Target) { continue }
-        Remove-Entry $item.FullName
+# Every managed link of a provider: link path -> repository target (skills, then agents/hooks folders).
+function Get-Links([string]$Provider) {
+    $p = $Providers[$Provider]
+    $links = [ordered]@{}
+    $skills = Get-Skills $Provider
+    foreach ($name in $skills.Keys) { $links[(Join-Path $p.Target $name)] = $skills[$name] }
+    foreach ($rel in $p.Folders.Keys) {
+        $src = Join-Path $SkillsRoot $p.Folders[$rel]
+        if (Test-Path $src) { $links[(Join-Path $UserHome $rel)] = (Resolve-Path $src).Path }
     }
+    $links
+}
+
+# Managed links (top of each provider home and its skills folder) that are stale or dangling.
+function Get-Stale([string]$Provider, $Links) {
+    $dirs = @($Providers[$Provider].Homes) + $Providers[$Provider].Target | Where-Object { Test-Path -LiteralPath $_ }
+    Get-ChildItem -LiteralPath $dirs -Force | Where-Object { Test-Managed $_ } |
+        Where-Object { $Links[$_.FullName] -ne [string]$_.Target }
 }
 
 function Sync-Provider([string]$Provider) {
     $p = $Providers[$Provider]
-    $skills = Get-Skills $Provider
+    $links = Get-Links $Provider
     if ($Force) { Clear-Provider $Provider }
-    Remove-Stale $Provider $skills
-    if (-not (Test-Path -LiteralPath $p.Target)) {
-        Write-Step "create $($p.Target)"
-        if (-not $DryRun) { New-Item -ItemType Directory -Force $p.Target | Out-Null }
-    }
-    foreach ($name in $skills.Keys) {
-        $link = Join-Path $p.Target $name
+    Get-Stale $Provider $links | ForEach-Object { Remove-Entry $_.FullName }
+    foreach ($link in $links.Keys) {
+        $target = $links[$link]
         $existing = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
-        if ($existing -and $existing.LinkType -and [string]$existing.Target -eq $skills[$name]) {
+        if ($existing -and $existing.LinkType -and [string]$existing.Target -eq $target) {
             Write-Step "ok     $link"; continue
         }
         if ($existing) { Write-Warning "skip ${link}: unmanaged entry exists (use --force)"; continue }
-        Write-Step "link   $link -> $($skills[$name])"
-        if (-not $DryRun) { New-Item -ItemType SymbolicLink -Path $link -Target $skills[$name] | Out-Null }
+        $parent = Split-Path $link
+        if (-not (Test-Path -LiteralPath $parent)) {
+            Write-Step "create $parent"
+            if (-not $DryRun) { New-Item -ItemType Directory -Force $parent | Out-Null }
+        }
+        Write-Step "link   $link -> $target"
+        if (-not $DryRun) { New-Item -ItemType SymbolicLink -Path $link -Target $target | Out-Null }
     }
-    Write-Host "$Provider`: $($skills.Count) skills -> $($p.Target)"
+    Write-Host "$Provider`: $($links.Count) links ($($p.Target), agents, hooks)"
 }
 
 function Get-Drift([string]$Provider) {
-    $p = $Providers[$Provider]
-    $skills = Get-Skills $Provider
-    foreach ($name in $skills.Keys) {
-        $item = Get-Item -LiteralPath (Join-Path $p.Target $name) -Force -ErrorAction SilentlyContinue
-        if (-not $item -or [string]$item.Target -ne $skills[$name]) { "missing $Provider/$name" }
+    $links = Get-Links $Provider
+    foreach ($link in $links.Keys) {
+        $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+        if (-not $item -or [string]$item.Target -ne $links[$link]) { "missing $link" }
     }
-    $dirs = @($p.Homes) + $p.Target | Where-Object { Test-Path -LiteralPath $_ }
-    Get-ChildItem -LiteralPath $dirs -Force | Where-Object { Test-Managed $_ } |
-        Where-Object { (Split-Path $_.FullName) -ne $p.Target -or -not $skills.Contains($_.Name) } |
-        ForEach-Object { "stale   $($_.FullName)" }
+    Get-Stale $Provider $links | ForEach-Object { "stale   $($_.FullName)" }
 }
 
 function Add-UserPath {
@@ -180,7 +187,7 @@ function Update-Upstream {
 switch ($Command) {
     'install' { Add-UserPath; foreach ($k in $Providers.Keys) { Sync-Provider $k } }
     'sync' { foreach ($k in $Providers.Keys) { Sync-Provider $k } }
-    'uninstall' { foreach ($k in $Providers.Keys) { Remove-Stale $k @{} } }
+    'uninstall' { foreach ($k in $Providers.Keys) { Get-Stale $k @{} | ForEach-Object { Remove-Entry $_.FullName } } }
     'status' {
         $drift = foreach ($k in $Providers.Keys) { Get-Drift $k }
         if ($drift) { $drift; exit 1 }
