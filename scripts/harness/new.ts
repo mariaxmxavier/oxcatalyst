@@ -10,7 +10,7 @@
  *
  * Add --dry-run to print the plan. Existing files are never overwritten. Every placeholder left
  * for the author is marked TODO(new); `bun run check` fails until none remain.
- * The standard each template follows is ai/shared/skills/harness-authoring/references/<kind>.md.
+ * The standard each template follows is shared/skills/harness-authoring/references/<kind>.md.
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -20,7 +20,7 @@ import { CLAUDE_DIR, CLAUDE_SCHEMAS, CODEX_SCHEMAS, INVENTORY, ROOT, readInvento
 const KINDS = ["skill", "command", "agent", "hook", "workflow"] as const;
 type Kind = (typeof KINDS)[number];
 
-const TEMPLATES = join(ROOT, "ai/shared/skills/harness-authoring/assets/templates");
+const TEMPLATES = join(ROOT, "shared/skills/harness-authoring/assets/templates");
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 const TOOL_EVENTS = new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "PermissionDenied"]);
 const CONTEXT_EVENTS = new Set(["SessionStart", "SubagentStart"]);
@@ -98,14 +98,14 @@ function harnessEvents(harness: "claude" | "codex") {
   );
 }
 
-const skillDir = join(ROOT, "ai/shared/skills", name);
+const skillDir = join(ROOT, "shared/skills", name);
 
 switch (kind) {
   case "skill": {
     add(join(skillDir, "SKILL.md"), render("skill/SKILL.md.tmpl", { name, description: yaml(description), area: yaml(opts.area!), title }));
     next.push(
-      `Fill ai/shared/skills/${name}/SKILL.md; move detail into references/<question>.md.`,
-      "Standard: ai/shared/skills/harness-authoring/references/skills.md.",
+      `Fill shared/skills/${name}/SKILL.md; move detail into references/<question>.md.`,
+      "Standard: shared/skills/harness-authoring/references/skills.md.",
     );
     break;
   }
@@ -114,15 +114,15 @@ switch (kind) {
     add(join(skillDir, "SKILL.md"), render("command/SKILL.md.tmpl", values));
     add(join(skillDir, "agents/openai.yaml"), render("command/agents/openai.yaml.tmpl", values));
     next.push(
-      `Fill ai/shared/skills/${name}/SKILL.md. Claude runs it as /${name}, Codex as $${name}.`,
-      "Standard: ai/shared/skills/harness-authoring/references/skills.md#commands.",
+      `Fill shared/skills/${name}/SKILL.md. Claude runs it as /${name}, Codex as $${name}.`,
+      "Standard: shared/skills/harness-authoring/references/skills.md#commands.",
     );
     break;
   }
   case "agent": {
     const ro = opts.readonly;
     add(
-      join(ROOT, "ai/shared/agents", `${name}.md`),
+      join(ROOT, "shared/agents", `${name}.md`),
       render("agent/agent.md.tmpl", {
         name,
         description: yaml(description),
@@ -140,8 +140,8 @@ switch (kind) {
     );
     after.push(() => runScript("render-codex-agents.ts"));
     next.push(
-      `Fill ai/shared/agents/${name}.md, then rerun \`bun run render:codex-agents\`.`,
-      "Standard: ai/shared/skills/harness-authoring/references/agents.md.",
+      `Fill shared/agents/${name}.md, then rerun \`bun run render:codex-agents\`.`,
+      "Standard: shared/skills/harness-authoring/references/agents.md.",
     );
     break;
   }
@@ -169,11 +169,11 @@ switch (kind) {
         : "";
     const matcherNote = Object.entries(matcher).map(([h, m]) => `${h}: ${m || '""'}`).join(", ");
     add(
-      join(ROOT, "ai/shared/hooks/checks", `${name}.mjs`),
+      join(ROOT, "shared/hooks/checks", `${name}.mjs`),
       render("hook/check.mjs.tmpl", { id: name, description, event, matcherNote: matcherNote ? `, matcher ${matcherNote}` : "", guard }),
     );
 
-    const fixtureDir = join(ROOT, "tests/ai/fixtures/hooks", name);
+    const fixtureDir = join(ROOT, "tests/harness/fixtures/hooks", name);
     const expectation = CONTEXT_EVENTS.has(event) ? "context" : "deny";
     const fixture = (expect: string, what: string) =>
       `${JSON.stringify(bash ? { command: `TODO(new): a command the check ${what}`, expect } : { input: { "TODO(new)": `the event fields for a case the check ${what}` }, expect })}\n`;
@@ -198,9 +198,9 @@ switch (kind) {
       runScript("render-codex-hooks.ts");
     });
     next.push(
-      `Implement ai/shared/hooks/checks/${name}.mjs and replace the TODO fixtures in tests/ai/fixtures/hooks/${name}/.`,
+      `Implement shared/hooks/checks/${name}.mjs and replace the TODO fixtures in tests/harness/fixtures/hooks/${name}/.`,
       `Add a row for ${name} to the hook table of each bound harness README (${Object.keys(matcher).join(", ")}).`,
-      "Standard: ai/shared/skills/harness-authoring/references/hooks.md.",
+      "Standard: shared/skills/harness-authoring/references/hooks.md.",
     );
     break;
   }
@@ -210,9 +210,9 @@ switch (kind) {
       render("workflow/workflow.js.tmpl", { name, nameJs: JSON.stringify(name), descriptionJs: JSON.stringify(description) }),
     );
     next.push(
-      `Fill ai/harnesses/claude/workflows/${name}.js; run it in Claude Code as /${name}. Codex has no workflows.`,
-      "Add a row to the Workflows table in ai/harnesses/claude/README.md.",
-      "Standard: ai/shared/skills/harness-authoring/references/workflows.md.",
+      `Fill harnesses/claude/workflows/${name}.js; run it in Claude Code as /${name}. Codex has no workflows.`,
+      "Add a row to the Workflows table in harnesses/claude/README.md.",
+      "Standard: shared/skills/harness-authoring/references/workflows.md.",
     );
     break;
   }
@@ -224,10 +224,10 @@ for (const file of files) {
   mkdirSync(dirname(file.path), { recursive: true });
   writeFileSync(file.path, file.content);
 }
-if (kind === "hook") console.log(`${dryRun ? "would append" : "appended"} ${name} to ai/shared/hooks/inventory.yaml and render both harnesses`);
+if (kind === "hook") console.log(`${dryRun ? "would append" : "appended"} ${name} to shared/hooks/inventory.yaml and render both harnesses`);
 if (!dryRun) for (const step of after) step();
 
 console.log("\nNext:");
-for (const step of [...next, "Run `bun run check` until it passes (it fails while TODO(new) markers remain).", "After `dotfiles install`, confirm discovery in the harness (/skills, /agents, /hooks)."]) {
+for (const step of [...next, "Run `bun run check` until it passes (it fails while TODO(new) markers remain).", "After `oxcatalyst install`, confirm discovery in the harness (/skills, /agents, /hooks)."]) {
   console.log(`  - ${step}`);
 }

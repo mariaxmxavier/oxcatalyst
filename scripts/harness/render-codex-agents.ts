@@ -1,5 +1,5 @@
 /**
- * Renders ai/harnesses/codex/agents/<name>.toml from the shared agents in ai/shared/agents/*.md.
+ * Renders harnesses/codex/agents/<name>.toml from the shared agents in shared/agents/*.md.
  * Agents whose frontmatter `metadata.harnesses` leaves out `codex` get no TOML, and a TOML left
  * behind for one is removed. `--check` writes nothing and exits 1 when the directory is stale.
  * The decisions live in agents.ts; this file only reads and writes the two directories.
@@ -9,11 +9,11 @@ import { join } from "node:path";
 import { planCodexAgents, parseAgent } from "./agents.ts";
 import { ROOT } from "./lib.ts";
 
-const shared = join(ROOT, "ai/shared/agents");
-const generated = join(ROOT, "ai/harnesses/codex/agents");
+const shared = join(ROOT, "shared/agents");
+const generated = join(ROOT, "harnesses/codex/agents");
 const check = process.argv.includes("--check");
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
-const show = (file: string) => `ai/harnesses/codex/agents/${file}`;
+const show = (file: string) => `harnesses/codex/agents/${file}`;
 
 const agents = [...new Bun.Glob("*.md").scanSync({ cwd: shared, onlyFiles: true })]
   .sort()

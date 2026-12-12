@@ -2,12 +2,12 @@
 type: Reference
 title: "beautiful-mermaid renderer API"
 description: "The exported API of @vercel/beautiful-mermaid 0.1.5 as the mermaid-graph scripts use it, with the RenderOptions fields they pass; types ship in dist/index.d.ts."
-resource: /ai/shared/skills/mermaid-graph/references/api.md
+resource: /shared/skills/mermaid-graph/references/api.md
 ---
 
 # beautiful-mermaid renderer API
 
-Package `@vercel/beautiful-mermaid` 0.1.5 (MIT), installed by `bun install` in the dotfiles root.
+Package `@vercel/beautiful-mermaid` 0.1.5 (MIT), installed by `bun install` in the oxcatalyst root.
 It ships its types in `node_modules/@vercel/beautiful-mermaid/dist/index.d.ts`; read that file for
 any option not listed here. The scripts load the package through `loadRenderer()` in
 `scripts/mermaid.mjs`.

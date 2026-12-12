@@ -5,7 +5,7 @@
  *   bun run sync:claude-schemas 2.1.326    a specific version
  *   bun run check:claude-schemas           regenerate the recorded version and compare
  *
- * Outputs in ai/harnesses/claude/schemas/:
+ * Outputs in harnesses/claude/schemas/:
  *   claude-code-settings.schema.json  settings schema published at json.schemastore.org
  *   claude-code-keybindings.schema.json  keybindings.json schema published at json.schemastore.org
  *   claude-code-hooks.schema.json     hook input/output contract per event, generated from the

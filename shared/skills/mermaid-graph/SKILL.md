@@ -82,6 +82,6 @@ separate check is needed only when you want the result before rendering.
 and the render, check, theme and batch CLIs in `scripts/`.
 
 **Does not own:** the `mermaid-validate` and `mermaid-prompt` hook checks in
-`ai/shared/hooks/checks/`, which call this skill's scripts and are registered in `ai/harnesses/`;
+`shared/hooks/checks/`, which call this skill's scripts and are registered in `harnesses/`;
 and the diagram-writing agent `mermaid-diagrammer`, which uses this skill to write diagrams beside
 a source document.

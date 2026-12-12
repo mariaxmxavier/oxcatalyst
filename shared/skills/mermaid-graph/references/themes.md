@@ -2,7 +2,7 @@
 type: Reference
 title: "Mermaid render themes"
 description: "How to choose one of the 16 built-in themes for render.mjs, when to override the base colors with --bg and --fg, and why PNG output needs hex colors."
-resource: /ai/shared/skills/mermaid-graph/references/themes.md
+resource: /shared/skills/mermaid-graph/references/themes.md
 ---
 
 # Mermaid render themes

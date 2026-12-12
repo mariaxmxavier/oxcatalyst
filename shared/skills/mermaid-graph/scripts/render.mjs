@@ -117,7 +117,7 @@ export async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   if (opts.help) return void console.log(HELP);
   const renderer = await loadRenderer();
-  if (!renderer) throw new Error("@vercel/beautiful-mermaid is not installed; run `bun install` in the dotfiles checkout");
+  if (!renderer) throw new Error("@vercel/beautiful-mermaid is not installed; run `bun install` in the oxcatalyst checkout");
   const result = await render(readSource(opts), opts, renderer);
   const target = outputPath(opts);
   if (!target) return void process.stdout.write(result.endsWith("\n") ? result : `${result}\n`);

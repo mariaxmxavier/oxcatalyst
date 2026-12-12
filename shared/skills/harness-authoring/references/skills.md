@@ -1,14 +1,14 @@
 ---
 type: Reference
 title: "Skill and command standard"
-description: "One folder serves both harnesses: Claude reads `~/.claude/skills/<name>/SKILL.md` (a link to `ai/shared/skills`), Codex reads `~/.agents/skills/<name>/SKILL.md` (one link per skill)."
-resource: /ai/shared/skills/harness-authoring/references/skills.md
+description: "One folder serves both harnesses: Claude reads `~/.claude/skills/<name>/SKILL.md` (a link to `shared/skills`), Codex reads `~/.agents/skills/<name>/SKILL.md` (one link per skill)."
+resource: /shared/skills/harness-authoring/references/skills.md
 ---
 
 # Skill and command standard
 
 One folder serves both harnesses: Claude reads `~/.claude/skills/<name>/SKILL.md` (a link to
-`ai/shared/skills`), Codex reads `~/.agents/skills/<name>/SKILL.md` (one link per skill). The
+`shared/skills`), Codex reads `~/.agents/skills/<name>/SKILL.md` (one link per skill). The
 format is the [Agent Skills specification](https://agentskills.io/specification); this page records
 what this repository adopts on top of it.
 
@@ -20,7 +20,7 @@ Read 2026-11-29.
 ## Layout
 
 ```
-ai/shared/skills/<name>/
+shared/skills/<name>/
   SKILL.md                 required; name equals the folder
   references/<question>.md loaded when SKILL.md points to it
   scripts/                 executed, never read as instructions

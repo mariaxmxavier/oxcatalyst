@@ -1,6 +1,6 @@
 /**
  * End-to-end hook test: creates a real file in a throwaway git repository and runs every hook
- * registered in ai/harnesses/claude/settings.json through the exact registered command, the way
+ * registered in harnesses/claude/settings.json through the exact registered command, the way
  * Claude Code does (Git Bash on Windows), to check each is called and answers correctly.
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { cleanup, runHook, tempDir } from "./hook-fixtures.ts";
 
 const ROOT = join(import.meta.dir, "../..");
-const CLAUDE_DIR = join(ROOT, "ai/harnesses/claude");
+const CLAUDE_DIR = join(ROOT, "harnesses/claude");
 const settings = JSON.parse(readFileSync(join(CLAUDE_DIR, "settings.json"), "utf8"));
 
 const configDir = mkdtempSync(join(tmpdir(), "hooks-live-config-"));

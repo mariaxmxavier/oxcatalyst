@@ -2,7 +2,7 @@
 type: Workflow
 title: "haiku-implement"
 description: "Runs as /haiku-implement: every code-writing agent runs on Haiku at medium effort, one coder per file-disjoint work item, then a build check with up to two fix rounds."
-resource: /ai/harnesses/claude/workflows/haiku-implement.js
+resource: /harnesses/claude/workflows/haiku-implement.js
 timestamp: 2026-12-10T00:00:00Z
 ---
 

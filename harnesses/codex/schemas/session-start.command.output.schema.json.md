@@ -2,7 +2,7 @@
 type: Schema
 title: "session-start.command.output.schema.json"
 description: "Vendored Codex JSON schema for the session-start hook output."
-resource: /ai/harnesses/codex/schemas/session-start.command.output.schema.json
+resource: /harnesses/codex/schemas/session-start.command.output.schema.json
 timestamp: 2026-11-29T00:00:00Z
 ---
 

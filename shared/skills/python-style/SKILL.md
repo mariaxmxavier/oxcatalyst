@@ -5,7 +5,7 @@ metadata:
   area: python
 type: Skill
 title: "python-style"
-resource: /ai/shared/skills/python-style/SKILL.md
+resource: /shared/skills/python-style/SKILL.md
 ---
 
 # Python style

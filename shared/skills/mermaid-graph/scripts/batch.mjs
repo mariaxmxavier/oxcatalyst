@@ -48,7 +48,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (!inputDir || !outputDir) throw new Error("--input-dir and --output-dir are required");
   const opts = parseArgs(["--input", inputDir, ...rest]);
   const renderer = await loadRenderer();
-  if (!renderer) throw new Error("@vercel/beautiful-mermaid is not installed; run `bun install` in the dotfiles checkout");
+  if (!renderer) throw new Error("@vercel/beautiful-mermaid is not installed; run `bun install` in the oxcatalyst checkout");
   const result = await renderDirectory({ inputDir, outputDir, force, opts }, renderer);
   console.log(`written ${result.written.length}, skipped ${result.skipped.length} (exists; --force replaces), failed ${result.failed.length}`);
   for (const line of result.failed) console.log(`failed ${line}`);

@@ -25,7 +25,7 @@ if (existsSync(schemasDir) && existsSync(backupDir)) {
 
 async function fetchOk(url: string) {
   const response = await fetch(url, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "workstation-dotfiles" },
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "oxcatalyst" },
   });
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   return response;
@@ -79,13 +79,13 @@ function compare(files: Map<string, string>) {
     const path = join(schemasDir, name);
     const current = existsSync(path) ? readFileSync(path, "utf8").replace(/\r\n/g, "\n") : "";
     if (current === content) continue;
-    console.error(`stale: ai/harnesses/codex/schemas/${name}`);
+    console.error(`stale: harnesses/codex/schemas/${name}`);
     stale = true;
   }
   if (existsSync(schemasDir)) {
     for (const name of readdirSync(schemasDir)) {
       if (files.has(name) || !isManagedCodexSchemaFile(name)) continue;
-      console.error(`stale extra: ai/harnesses/codex/schemas/${name}`);
+      console.error(`stale extra: harnesses/codex/schemas/${name}`);
       stale = true;
     }
   }

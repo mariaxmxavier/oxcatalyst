@@ -1,6 +1,6 @@
 # Permission intent, one entry per rule. Single source for every harness's permission settings.
 #
-# `bun run render:claude-settings` writes ai/harnesses/claude/settings.json `permissions` from this
+# `bun run render:claude-settings` writes harnesses/claude/settings.json `permissions` from this
 # file; `bun run check:claude-settings` fails when the rendered copy is stale. Never edit the
 # rendered `permissions` block by hand.
 #
@@ -23,7 +23,7 @@ defaultMode:
 
 rules:
   # Package managers and toolchains used across repositories. Their scripts run project code,
-  # which auto mode and the hooks in ai/shared/hooks/inventory.yaml still screen.
+  # which auto mode and the hooks in shared/hooks/inventory.yaml still screen.
   - id: pnpm
     decision: allow
     description: Run pnpm without prompting.

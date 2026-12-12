@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { notificationForClaude, notificationForCodex, notificationCommand, sendNotification } from "../../ai/shared/hooks/notification.mjs";
-import { check as notifyStop } from "../../ai/shared/hooks/checks/desktop-notify-stop.mjs";
+import { notificationForClaude, notificationForCodex, notificationCommand, sendNotification } from "../../shared/hooks/notification.mjs";
+import { check as notifyStop } from "../../shared/hooks/checks/desktop-notify-stop.mjs";
 
 describe("desktop notifications", () => {
   test("notifies for a completed main-agent response without exposing its text", () => {
@@ -20,7 +20,7 @@ describe("desktop notifications", () => {
   });
   test("passes untrusted text as data on each platform", () => {
     const value = { title: "A'; $(bad)", body: "B\"\n$env:SECRET" };
-    expect(notificationCommand(value, "win32").env.DOTFILES_NOTIFY_BODY).toBe(value.body);
+    expect(notificationCommand(value, "win32").env.OXCATALYST_NOTIFY_BODY).toBe(value.body);
     expect(notificationCommand(value, "win32").args.join(" ")).not.toContain(value.body);
     expect(notificationCommand(value, "darwin").args.slice(-2)).toEqual([value.title, value.body]);
     expect(notificationCommand(value, "linux").args).toEqual(["--", value.title, value.body]);

@@ -1,0 +1,14 @@
+# Registry of agent harnesses. `oxcatalyst install` applies every harness below, then cleans each
+# one with clean_on_install = true: managed entries are repaired and every item that is neither an
+# entry nor runtime state is moved to <harness dir>-backups/<timestamp>/.
+[[harnesses]]
+id = "claude"
+manifest = "harnesses/claude/harness.toml"
+platforms = ["windows","linux","macos"]
+clean_on_install = true
+
+[[harnesses]]
+id = "codex"
+manifest = "harnesses/codex/harness.toml"
+platforms = ["windows","linux","macos"]
+clean_on_install = true

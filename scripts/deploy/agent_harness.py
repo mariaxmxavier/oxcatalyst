@@ -1,18 +1,22 @@
-"""Keep an agent harness user directory (such as ~/.claude or ~/.codex) equal to its dotfiles image.
+"""Keep an agent harness user directory (such as ~/.claude or ~/.codex) equal to its oxcatalyst image.
 
-The dotfiles checkout declares each harness in links.toml:
+The oxcatalyst checkout declares each harness in harnesses.toml:
 
     [[harnesses]]
     id = "claude"
-    manifest = "ai/harnesses/claude/harness.toml"
+    manifest = "harnesses/claude/harness.toml"
     platforms = ["windows", "linux", "macos"]
+    clean_on_install = true
 
 The manifest lists the entries that belong in the harness directory (link or copy) and the
 harness's own runtime state, which is never touched. Everything else is an extra:
 
+    install  apply every harness, then clean those declared with clean_on_install
     status   report entries, extras and untracked files inside linked sources; exit 1 if not in sync
     apply    create or repair every entry; anything in the way is moved to the backup folder
     clean    apply, then move every extra to the backup folder
+
+Every action takes an optional harness id (claude or codex); without one it covers all harnesses.
 
 Backups go to <harness dir>-backups/<UTC timestamp>/, next to the harness directory.
 """
@@ -34,7 +38,7 @@ import tomllib
 from uuid import uuid4
 
 
-DEFAULT_ROOT = Path(__file__).resolve().parents[3] / "dotfiles"
+DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 PLATFORM = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
 MODES = ("link", "copy")
 MANIFEST_MODES = (*MODES, "children")
@@ -118,10 +122,10 @@ def _safe_target(raw, home):
 
 def load_harness(root, harness_id, home=None):
     root = Path(root).resolve()
-    with (root / "links.toml").open("rb") as handle:
+    with (root / "harnesses.toml").open("rb") as handle:
         declared = {h["id"]: h for h in tomllib.load(handle).get("harnesses", [])}
     if harness_id not in declared:
-        raise ValueError(f"{harness_id}: not declared in {root / 'links.toml'}")
+        raise ValueError(f"{harness_id}: not declared in {root / 'harnesses.toml'}")
     declaration = declared[harness_id]
     manifest_path = (root / declaration["manifest"]).resolve()
     with manifest_path.open("rb") as handle:
@@ -130,7 +134,7 @@ def load_harness(root, harness_id, home=None):
         raise ValueError(f"{manifest_path}: unsupported manifest version")
     clean_on_install = declaration.get("clean_on_install", True)
     if not isinstance(clean_on_install, bool):
-        raise ValueError(f"{root / 'links.toml'}: {harness_id}.clean_on_install must be a boolean")
+        raise ValueError(f"{root / 'harnesses.toml'}: {harness_id}.clean_on_install must be a boolean")
 
     entries = []
     containers = []
@@ -318,7 +322,7 @@ def report(harness):
 
 
 def print_event(kind, name, detail):
-    """Default event sink: the tab-separated lines `dotfiles <harness>` has always printed."""
+    """Default event sink: the tab-separated lines the harness actions print."""
     if kind == "ok":
         return
     print(f"{'backup' if kind == 'extra' else kind}\t{name}\t{detail}", flush=True)
@@ -476,39 +480,52 @@ def apply(harness, dry_run=False, clean=False, log=print_event):
     return changed
 
 
+def declared_ids(root):
+    with (Path(root).resolve() / "harnesses.toml").open("rb") as handle:
+        return [h["id"] for h in tomllib.load(handle).get("harnesses", [])]
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="dotfiles <harness>", description=__doc__.splitlines()[0])
-    parser.add_argument("--source", type=Path, default=os.environ.get("DOTFILES_ROOT", DEFAULT_ROOT))
-    parser.add_argument("harness", help="harness id from links.toml, such as claude")
-    actions = parser.add_subparsers(dest="action")
-    actions.add_parser("status", help="report differences; exit 1 when not in sync")
-    for name, text in (("apply", "create or repair managed entries"),
-                       ("clean", "apply, then move every unmanaged item to the backup folder")):
+    parser = argparse.ArgumentParser(prog="oxcatalyst", description=__doc__.splitlines()[0])
+    parser.add_argument("--source", type=Path, default=os.environ.get("OXCATALYST_ROOT", DEFAULT_ROOT))
+    actions = parser.add_subparsers(dest="action", required=True)
+    for name, text in (
+        ("install", "apply every harness, then clean those declared with clean_on_install"),
+        ("status", "report differences; exit 1 when not in sync"),
+        ("apply", "create or repair managed entries"),
+        ("clean", "apply, then move every unmanaged item to the backup folder"),
+    ):
         action = actions.add_parser(name, help=text)
-        action.add_argument("-n", "--dry-run", action="store_true", help="print the plan only")
+        action.add_argument("harness", nargs="?", help="harness id from harnesses.toml, such as claude")
+        if name != "status":
+            action.add_argument("-n", "--dry-run", action="store_true", help="print the plan only")
     args = parser.parse_args(argv)
+    status = 0
     try:
-        if args.action is None:
-            args.action = "clean" if args.harness == "codex" else "apply"
-        harness = load_harness(args.source, args.harness)
-        if args.action == "status":
-            rows = report(harness)
-            for row in rows:
-                print("\t".join(row))
-            print(f"{harness.id}: {harness.target}")
-            return 0 if all(state == "ok" for state, _, _ in rows) else 1
-        changed = apply(harness, dry_run=args.dry_run, clean=args.action == "clean")
-        if args.action == "clean":
-            for path in foreign_files(harness):
-                print(f"warning\t{path}\tuntracked file inside a linked source; commit or delete it")
-        if changed == 0:
-            print(f"{harness.id}: in sync ({harness.target})")
-        elif args.dry_run:
-            print(f"{harness.id}: dry run, {changed} change(s) planned, nothing changed")
+        ids = [args.harness] if args.harness else declared_ids(args.source)
+        for harness_id in ids:
+            harness = load_harness(args.source, harness_id)
+            if args.action == "status":
+                rows = report(harness)
+                for row in rows:
+                    print("\t".join(row))
+                print(f"{harness.id}: {harness.target}")
+                if not all(state == "ok" for state, _, _ in rows):
+                    status = 1
+                continue
+            clean = args.action == "clean" or (args.action == "install" and harness.clean_on_install)
+            changed = apply(harness, dry_run=args.dry_run, clean=clean)
+            if clean:
+                for path in foreign_files(harness):
+                    print(f"warning\t{path}\tuntracked file inside a linked source; commit or delete it")
+            if changed == 0:
+                print(f"{harness.id}: in sync ({harness.target})")
+            elif args.dry_run:
+                print(f"{harness.id}: dry run, {changed} change(s) planned, nothing changed")
     except (OSError, ValueError, KeyError) as error:
-        print(f"dotfiles {args.harness}: {error}", file=sys.stderr)
+        print(f"oxcatalyst {args.action}: {error}", file=sys.stderr)
         return 1
-    return 0
+    return status
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 /**
- * Render ai/harnesses/codex/hooks.json from the `codex` matchers in ai/shared/hooks/inventory.yaml.
+ * Render harnesses/codex/hooks.json from the `codex` matchers in shared/hooks/inventory.yaml.
  * With --check, exit 1 when the file is out of date.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

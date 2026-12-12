@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { CLAUDE_DIR, ROOT } from "../../scripts/harness/lib.ts";
 
-const SKILLS = join(ROOT, "ai/shared/skills");
+const SKILLS = join(ROOT, "shared/skills");
 const WORKFLOWS = join(CLAUDE_DIR, "workflows");
 const AUTHORING = join(SKILLS, "harness-authoring");
 
@@ -28,7 +28,7 @@ function frontmatter(path: string) {
 
 describe("scaffolded items", () => {
   test("no TODO(new) placeholder is left outside the templates", () => {
-    const roots = ["ai/shared/agents", "ai/shared/skills", "ai/shared/hooks", "ai/harnesses/claude/workflows", "tests/ai/fixtures/hooks"];
+    const roots = ["shared/agents", "shared/skills", "shared/hooks", "harnesses/claude/workflows", "tests/harness/fixtures/hooks"];
     const left = roots
       .flatMap((root) => walk(join(ROOT, root)))
       .filter((path) => !path.startsWith(AUTHORING))

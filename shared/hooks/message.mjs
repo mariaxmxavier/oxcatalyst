@@ -1,5 +1,5 @@
 /**
- * The systemMessage every dotfiles hook shows the user, whatever it decides.
+ * The systemMessage every oxcatalyst hook shows the user, whatever it decides.
  *
  * Both harness adapters call this so each hook run prints one line in the session: the check's
  * own `message` when it returns one; for added context, the context's first line (PASS describes

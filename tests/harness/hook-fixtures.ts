@@ -1,7 +1,7 @@
 /**
  * Hook fixtures shared by the Claude and Codex conformance tests.
  *
- * A fixture is tests/ai/fixtures/hooks/<id>/<expect>-<case>.json:
+ * A fixture is tests/harness/fixtures/hooks/<id>/<expect>-<case>.json:
  *   command    shortcut for tool_name "Bash" with tool_input.command
  *   input      other event fields, merged last (tool_name, tool_input, source, prompt, ...)
  *   files      files written into the temporary working directory before the hook runs
@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ROOT, readJson } from "../../scripts/harness/lib.ts";
 
-export const FIXTURES = join(ROOT, "tests/ai/fixtures/hooks");
+export const FIXTURES = join(ROOT, "tests/harness/fixtures/hooks");
 export const EXPECTATIONS = ["allow", "deny", "context"] as const;
 
 export type Fixture = {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { check, PASS } from "../../ai/shared/hooks/checks/mermaid-prompt.mjs";
+import { check, PASS } from "../../shared/hooks/checks/mermaid-prompt.mjs";
 
 const prompt = (text: unknown) => ({ hook_event_name: "UserPromptSubmit", prompt: text });
 

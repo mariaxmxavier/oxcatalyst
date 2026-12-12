@@ -2,7 +2,7 @@
 type: Reference
 title: "Agent standard"
 description: "An agent is a thin worker: a role, one job, a dispatch contract, and the skills it follows."
-resource: /ai/shared/skills/harness-authoring/references/agents.md
+resource: /shared/skills/harness-authoring/references/agents.md
 ---
 
 # Agent standard
@@ -10,9 +10,9 @@ resource: /ai/shared/skills/harness-authoring/references/agents.md
 An agent is a thin worker: a role, one job, a dispatch contract, and the skills it follows. Reusable
 method lives in a skill the agent names, never copied into the body.
 
-Canonical file: `ai/shared/agents/<name>.md`. Claude loads it unchanged from `~/.claude/agents`.
-`bun run render:codex-agents` writes `ai/harnesses/codex/agents/<name>.toml` (`name`,
-`description`, `developer_instructions`), installed at `$CODEX_HOME/agents/dotfiles/`.
+Canonical file: `shared/agents/<name>.md`. Claude loads it unchanged from `~/.claude/agents`.
+`bun run render:codex-agents` writes `harnesses/codex/agents/<name>.toml` (`name`,
+`description`, `developer_instructions`), installed at `$CODEX_HOME/agents/oxcatalyst/`.
 
 Sources: [Claude Code subagents](https://code.claude.com/docs/en/sub-agents),
 [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), Skillery

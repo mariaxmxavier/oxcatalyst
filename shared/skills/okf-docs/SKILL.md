@@ -5,7 +5,7 @@ metadata:
   area: documentation
 type: Skill
 title: "okf-docs"
-resource: /ai/shared/skills/okf-docs/SKILL.md
+resource: /shared/skills/okf-docs/SKILL.md
 ---
 
 # OKF documentation
@@ -91,7 +91,7 @@ description: What the repository covers and when to use it.
 ## Boundary
 
 **Owns:** the OKF document shape this repository uses for created files and folders, and the
-`okf-docs` Stop check's expectations (`ai/shared/hooks/checks/okf-docs.mjs`).
+`okf-docs` Stop check's expectations (`shared/hooks/checks/okf-docs.mjs`).
 
 **Does not own:** the OKF specification itself (see `references/format.md`), the hook registration
 (`harness-authoring`), and Knowledge Catalog upload, which is a separate `kcmd push` step.

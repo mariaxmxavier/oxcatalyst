@@ -22,7 +22,7 @@ const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
 
 export const MESSAGE =
   "Files were created in this task without OKF documentation. Write the documents listed below " +
-  "with the okf-docs skill (ai/shared/skills/okf-docs), then finish again.";
+  "with the okf-docs skill (shared/skills/okf-docs), then finish again.";
 
 /** Repo-relative paths passed to Write during the session, in first-seen order. */
 export function writtenPaths(transcript, cwd) {

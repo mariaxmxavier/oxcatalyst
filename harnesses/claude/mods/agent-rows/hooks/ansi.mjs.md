@@ -2,7 +2,7 @@
 type: Source File
 title: ansi.mjs
 description: Formats and truncates colored agent-row text.
-resource: /ai/harnesses/claude/mods/agent-rows/hooks/ansi.mjs
+resource: /harnesses/claude/mods/agent-rows/hooks/ansi.mjs
 ---
 
 # Purpose

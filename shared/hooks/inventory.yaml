@@ -35,7 +35,7 @@ hooks:
     status: Checking for sleep loops
 
   - id: harness-session-start
-    description: Remind a new Codex session that dotfiles manage the agent configuration.
+    description: Remind a new Codex session that oxcatalyst manage the agent configuration.
     event: SessionStart
     matcher: { codex: startup|resume }
     timeout: 3

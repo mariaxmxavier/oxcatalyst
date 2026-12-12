@@ -1,5 +1,5 @@
 {
-  "name": "workstation-dotfiles",
+  "name": "oxcatalyst",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,8 +15,9 @@
     "check:codex-hooks": "bun scripts/harness/render-codex-hooks.ts --check",
     "render": "bun run render:claude-settings && bun run render:codex-hooks && bun run render:codex-agents",
     "new": "bun scripts/harness/new.ts",
-    "test": "bun test tests/ai",
-    "check": "bun run check:claude-settings && bun run check:codex-hooks && bun run check:codex-agents && bun run test"
+    "test": "bun test tests/harness",
+    "test:deploy": "python -m unittest discover tests/deploy",
+    "check": "bun run check:claude-settings && bun run check:codex-hooks && bun run check:codex-agents && bun run test && bun run test:deploy"
   },
   "devDependencies": {
     "ajv": "8.20.0",

@@ -8,9 +8,8 @@ import tomllib
 import unittest
 
 
-CLI = Path(__file__).resolve().parents[2] / "scripts/maintenance/agent_harness.py"
-INSTALLER = CLI.with_name("dotfiles.py")
-ROOT = CLI.parents[3] / "dotfiles"
+ROOT = Path(__file__).resolve().parents[2]
+CLI = ROOT / "scripts/deploy/agent_harness.py"
 
 MANIFEST = """version = 1
 
@@ -41,15 +40,15 @@ class AgentHarnessTests(unittest.TestCase):
         base = Path(temporary.name)
         self.home = base / "home"
         self.home.mkdir()
-        self.root = base / "dotfiles"
+        self.root = base / "checkout"
         (self.root / "harness").mkdir(parents=True)
         (self.root / "shared/skills/demo").mkdir(parents=True)
         (self.root / "harness/CLAUDE.md").write_text("instructions\n", encoding="utf-8")
         (self.root / "harness/settings.json").write_text('{"tui": "fullscreen"}\n', encoding="utf-8")
         (self.root / "shared/skills/demo/SKILL.md").write_text("---\nname: demo\n---\n", encoding="utf-8")
         (self.root / "harness/harness.toml").write_text(MANIFEST, encoding="utf-8")
-        (self.root / "links.toml").write_text(
-            'version = 1\nlinks = []\n\n[[harnesses]]\nid = "claude"\n'
+        (self.root / "harnesses.toml").write_text(
+            '[[harnesses]]\nid = "claude"\n'
             'manifest = "harness/harness.toml"\nplatforms = ["windows","linux","macos"]\n',
             encoding="utf-8",
         )
@@ -67,8 +66,9 @@ class AgentHarnessTests(unittest.TestCase):
                 str(CLI),
                 "--source",
                 str(root or self.root),
+                args[0],
                 "codex" if "CODEX_HOME" in self.env else "claude",
-                *args,
+                *args[1:],
             ],
             env=self.env,
             capture_output=True,
@@ -170,64 +170,44 @@ class AgentHarnessTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertFalse(self.target.exists())
 
-    @unittest.skipUnless(
-        (ROOT / "links.toml").is_file(), "sibling dotfiles checkout is unavailable"
-    )
-    def test_real_dotfiles_manifest(self):
+    def test_real_manifest(self):
         result = self.invoke("apply", root=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)
         result = self.invoke("status", root=ROOT)
         entries = [line.split("\t") for line in result.stdout.splitlines() if "\t" in line]
         self.assertTrue(entries)
         self.assertTrue(all(state in ("ok", "foreign") for state, *_ in entries), result.stdout)
-        manifest = tomllib.loads((ROOT / "ai/harnesses/claude/harness.toml").read_text(encoding="utf-8"))
+        registry = tomllib.loads((ROOT / "harnesses.toml").read_text(encoding="utf-8"))
+        self.assertEqual([h["id"] for h in registry["harnesses"]], ["claude", "codex"])
+        manifest = tomllib.loads((ROOT / "harnesses/claude/harness.toml").read_text(encoding="utf-8"))
         for entry in manifest["entries"]:
             with self.subTest(entry=entry["name"]):
                 path = self.target / entry["name"]
                 self.assertEqual(path.is_symlink(), entry["mode"] == "link")
 
-    def install(self, *args):
-        return subprocess.run(
-            [sys.executable, str(INSTALLER), "--source", str(self.root), *args],
-            env=self.env, capture_output=True, text=True, check=False,
-        )
-
-    def test_dotfiles_install_cleans_harness(self):
+    def test_install_cleans_harness(self):
         self.target.mkdir()
         (self.target / "projects").mkdir()
         (self.target / "statusline-command.sh").write_text("echo", encoding="utf-8")
         (self.target / "commands").mkdir()
-        result = self.install("install", "--links-only")
+        result = self.invoke("install")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_in_sync()
         self.assertTrue((self.target / "projects").is_dir())
         moved = {path.split("/", 1)[1] for path in self.backups()}
         self.assertEqual(moved, {"commands", "statusline-command.sh"})
-        self.assertIn("claude/settings.json\tok", self.install("list").stdout)
+        again = self.invoke("install")
+        self.assertIn("in sync", again.stdout)
+        self.assertEqual({path.split("/", 1)[1] for path in self.backups()}, moved)
 
-    def test_dotfiles_install_can_opt_out_of_clean(self):
-        links = self.root / "links.toml"
+    def test_install_can_opt_out_of_clean(self):
+        links = self.root / "harnesses.toml"
         links.write_text(links.read_text(encoding="utf-8") + "clean_on_install = false\n", encoding="utf-8")
         self.target.mkdir()
         (self.target / "commands").mkdir()
-        self.assertEqual(self.install("install", "--links-only").returncode, 0)
+        self.assertEqual(self.invoke("install").returncode, 0)
         self.assertTrue((self.target / "commands").is_dir())
         self.assertTrue((self.target / "CLAUDE.md").is_symlink())
-
-    def test_dotfiles_rejects_link_inside_harness_directory(self):
-        links = self.root / "links.toml"
-        links.write_text(
-            'version = 1\n\n[[links]]\nid = "stray"\nsource = "harness/CLAUDE.md"\n'
-            'target = "${HOME}/.claude/CLAUDE.md"\nkind = "file"\n'
-            'platforms = ["windows","linux","macos"]\nowner = "native"\n\n'
-            + links.read_text(encoding="utf-8").replace("version = 1\nlinks = []\n", ""),
-            encoding="utf-8",
-        )
-        result = self.install("install", "--links-only")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("inside the claude harness directory", result.stderr)
-        self.assertFalse(self.target.exists())
-
 
     def use_children_skills(self, target=None):
         mode = 'mode = "children"\n' + (f'target = "{target}"\n' if target else "")
@@ -240,7 +220,7 @@ class AgentHarnessTests(unittest.TestCase):
         """Configure the fixture as a Codex harness with config.toml as its copied entry."""
         self.env["CODEX_HOME"] = str(self.home / ".codex")
         self.target = self.home / ".codex"
-        links = self.root / "links.toml"
+        links = self.root / "harnesses.toml"
         links.write_text(
             links.read_text(encoding="utf-8").replace('id = "claude"', 'id = "codex"'),
             encoding="utf-8",

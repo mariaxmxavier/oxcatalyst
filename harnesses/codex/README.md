@@ -2,7 +2,7 @@
 type: Guide
 title: "Codex harness"
 description: "The Codex user home is `$CODEX_HOME`, or `~/.codex` when that variable is unset."
-resource: /ai/harnesses/codex/README.md
+resource: /harnesses/codex/README.md
 ---
 
 # Codex harness
@@ -21,19 +21,19 @@ compared with `bun run check:codex-hook-schemas`, which requires network access 
 
 | Source | Installed as | Mode |
 |---|---|---|
-| `ai/harnesses/codex/config.toml` | `$CODEX_HOME/config.toml` | regenerated copy |
-| `ai/shared/instructions/AGENTS.md` | `$CODEX_HOME/AGENTS.md` (global instructions) | file link |
-| `ai/harnesses/codex/hooks.json` | `$CODEX_HOME/hooks.json` | regenerated copy |
-| `ai/shared/hooks/` | `$CODEX_HOME/hooks/` | directory link |
-| `ai/harnesses/codex/hooks/` | `$CODEX_HOME/hook-adapters/dotfiles/` | directory link |
-| `ai/harnesses/codex/agents/` | `$CODEX_HOME/agents/dotfiles/` | directory link |
-| each `ai/shared/skills/<name>/` | `$HOME/.agents/skills/<name>/` | child directory link |
+| `harnesses/codex/config.toml` | `$CODEX_HOME/config.toml` | regenerated copy |
+| `shared/instructions/AGENTS.md` | `$CODEX_HOME/AGENTS.md` (global instructions) | file link |
+| `harnesses/codex/hooks.json` | `$CODEX_HOME/hooks.json` | regenerated copy |
+| `shared/hooks/` | `$CODEX_HOME/hooks/` | directory link |
+| `harnesses/codex/hooks/` | `$CODEX_HOME/hook-adapters/oxcatalyst/` | directory link |
+| `harnesses/codex/agents/` | `$CODEX_HOME/agents/oxcatalyst/` | directory link |
+| each `shared/skills/<name>/` | `$HOME/.agents/skills/<name>/` | child directory link |
 
 `config.toml` and `hooks.json` are copies so Codex runtime state stays outside the checkout. If either
-copy is edited, `dotfiles codex apply` backs up the drifted file and restores the committed version.
+copy is edited, `oxcatalyst apply codex` backs up the drifted file and restores the committed version.
 
-Agents: each `ai/harnesses/codex/agents/<name>.toml` is generated from the portable name, description
-and instructions of [`ai/shared/agents/<name>.md`](../../shared/agents/) by
+Agents: each `harnesses/codex/agents/<name>.toml` is generated from the portable name, description
+and instructions of [`shared/agents/<name>.md`](../../shared/agents/) by
 `bun run render:codex-agents`; `bun run check:codex-agents` reports stale generated files. An agent
 opts out of a harness with frontmatter `metadata: { harnesses: [claude] }` (no field: every harness),
 and gets no Codex TOML. `repo-reviewer` is Claude-only: its read-only limit is a Claude tool list, and
@@ -45,12 +45,12 @@ hold only its README.
 ## Hooks *(rendered)*
 
 [`hooks.json`](hooks.json) is rendered from the `codex:` matchers in
-[`ai/shared/hooks/inventory.yaml`](../../shared/hooks/inventory.yaml) by `bun run render:codex-hooks`;
+[`shared/hooks/inventory.yaml`](../../shared/hooks/inventory.yaml) by `bun run render:codex-hooks`;
 `bun run check:codex-hooks` fails when it is stale. Do not edit it by hand.
 
-Every entry runs [`hooks/run.mjs`](hooks/run.mjs) `<id>` from `$CODEX_HOME/hook-adapters/dotfiles/`:
+Every entry runs [`hooks/run.mjs`](hooks/run.mjs) `<id>` from `$CODEX_HOME/hook-adapters/oxcatalyst/`:
 `command` resolves the home through Node for POSIX shells, `commandWindows` through `cmd.exe`. The
-adapter runs the shared check `ai/shared/hooks/checks/<id>.mjs` and emits Codex's dialect: a
+adapter runs the shared check `shared/hooks/checks/<id>.mjs` and emits Codex's dialect: a
 `PreToolUse` deny as `permissionDecision: "deny"`, a block on `PostToolUse`, `UserPromptSubmit`,
 `Stop` and `SubagentStop` as `decision: "block"`, and non-blank `additionalContext` on
 `SessionStart`, `UserPromptSubmit`, `PostToolUse` and `SubagentStart`. It never emits `ask`, a bare
@@ -59,7 +59,7 @@ call. Review and trust each new registration in Codex's `/hooks` view.
 
 | id | Event | Matcher | Does |
 |---|---|---|---|
-| `harness-session-start` | SessionStart | `startup\|resume` | Adds a reminder that dotfiles manage the agent configuration |
+| `harness-session-start` | SessionStart | `startup\|resume` | Adds a reminder that oxcatalyst manage the agent configuration |
 | `mermaid-validate` | PostToolUse | `Write\|Edit\|apply_patch` | Validates Mermaid diagrams written by a file edit; blocks on syntax errors |
 | `mermaid-prompt` | UserPromptSubmit | any | Adds context to load `mermaid-graph` for diagram requests |
 
@@ -71,7 +71,7 @@ The [hook dispatcher](https://github.com/openai/codex/blob/3d86e43b075adeba2193e
 skips this start event for subagent sessions, so the snapshot restore is not guaranteed there.
 These are upstream source and test findings; a live, trusted hook run has not yet been verified.
 
-`tests/ai/codex-harness.test.ts` runs every Codex-bound hook through the exact registered command
+`tests/harness/codex-harness.test.ts` runs every Codex-bound hook through the exact registered command
 (`commandWindows` on Windows) with its fixtures, and validates input and output against
 [`schemas/`](schemas). Add a hook with `bun run new hook <id> ... --codex <matcher>` (see the
 [`harness-authoring`](../../shared/skills/harness-authoring/SKILL.md) skill).
@@ -80,11 +80,10 @@ These are upstream source and test findings; a live, trusted hook run has not ye
 
 | Command | Effect |
 |---|---|
-| `dotfiles codex status` | Report managed entries, runtime state, conflicts, drift and extra entries |
-| `dotfiles codex apply` | Create or repair declared links and regenerated copies, backing up conflicts first |
-| `dotfiles codex clean` | Apply the image and back up every non-runtime extra entry |
-| `dotfiles codex` | Clean the Codex home, preserving only declared runtime state and backing up other extras |
-| `dotfiles install` | Apply each harness declared in `links.toml`; Codex runs clean mode via `clean_on_install = true` |
+| `oxcatalyst status codex` | Report managed entries, runtime state, conflicts, drift and extra entries |
+| `oxcatalyst apply codex` | Create or repair declared links and regenerated copies, backing up conflicts first |
+| `oxcatalyst clean codex` | Apply the image and back up every non-runtime extra entry |
+| `oxcatalyst install` | Apply each harness declared in `harnesses.toml`; each harness is cleaned via `clean_on_install = true` |
 
 The backup directory is outside `$CODEX_HOME`, at `$CODEX_HOME-backups/<timestamp>` (for a custom
 home, beside that home). Codex runtime files such as credentials, session transcripts, history,

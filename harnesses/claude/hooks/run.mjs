@@ -3,13 +3,13 @@
  *
  * Usage (from settings.json): node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs" <hook-id>
  *
- * Reads the hook event JSON on stdin, runs ai/shared/hooks/checks/<hook-id>.mjs and writes the
+ * Reads the hook event JSON on stdin, runs shared/hooks/checks/<hook-id>.mjs and writes the
  * Claude Code response. Runs print a systemMessage for the user, except PreCompact, whose
  * stdout Claude treats as compaction instructions and whose systemMessage it discards
- * (ai/shared/hooks/message.mjs). Any error allows the call (fail open) and is reported on stderr,
+ * (shared/hooks/message.mjs). Any error allows the call (fail open) and is reported on stderr,
  * which Claude Code shows only in debug output.
  *
- * Node resolves this file's real path, so the import below reaches the dotfiles checkout even
+ * Node resolves this file's real path, so the import below reaches the oxcatalyst checkout even
  * when ~/.claude/hooks is a symlink.
  */
 import { readFileSync, realpathSync } from "node:fs";
@@ -54,7 +54,7 @@ async function main() {
     const output = await run(process.argv[2], readFileSync(0, "utf8"));
     if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
   } catch (error) {
-    process.stderr.write(`dotfiles hook ${process.argv[2]}: ${error?.message ?? error}\n`);
+    process.stderr.write(`oxcatalyst hook ${process.argv[2]}: ${error?.message ?? error}\n`);
   }
 }
 

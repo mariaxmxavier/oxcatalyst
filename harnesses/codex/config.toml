@@ -2,9 +2,9 @@
 #
 # Codex user configuration (CLI, IDE extension and desktop app).
 #
-# Installed by the dotfiles harness as a regenerated copy at $CODEX_HOME/config.toml
+# Installed by the oxcatalyst harness as a regenerated copy at $CODEX_HOME/config.toml
 # ($HOME/.codex/config.toml when CODEX_HOME is unset); see harness.toml and README.md.
-# `dotfiles codex apply` and `dotfiles install` replace a drifted copy with this file and move the
+# `oxcatalyst apply codex` and `oxcatalyst install` replace a drifted copy with this file and move the
 # old one to a backup, so change settings here rather than in the installed copy.
 #
 # Portable settings only. Keep credentials and machine-specific configuration out of Git.
@@ -27,7 +27,7 @@ model_reasoning_effort = "high"
 approvals_reviewer = "user"
 
 # Codex passes completed-turn data as one JSON argument to this command.
-notify = ["node", "-e", 'import(require("node:url").pathToFileURL(require("node:path").join(process.env.CODEX_HOME || require("node:path").join(require("node:os").homedir(), ".codex"), "hook-adapters/dotfiles/notify.mjs")).href)']
+notify = ["node", "-e", 'import(require("node:url").pathToFileURL(require("node:path").join(process.env.CODEX_HOME || require("node:path").join(require("node:os").homedir(), ".codex"), "hook-adapters/oxcatalyst/notify.mjs")).href)']
 
 # ---------------------------------------------------------------------------
 # TUI

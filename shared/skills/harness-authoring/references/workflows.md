@@ -2,14 +2,14 @@
 type: Reference
 title: "Claude workflow standard"
 description: "A workflow is a JavaScript script that Claude Code runs to orchestrate many subagents."
-resource: /ai/shared/skills/harness-authoring/references/workflows.md
+resource: /shared/skills/harness-authoring/references/workflows.md
 ---
 
 # Claude workflow standard
 
 A workflow is a JavaScript script that Claude Code runs to orchestrate many subagents. Intermediate
 results stay out of the main context. Codex has no equivalent, so workflows are a Claude binding:
-`ai/harnesses/claude/workflows/<name>.js`, linked as `~/.claude/workflows/`, invoked as `/<name>`.
+`harnesses/claude/workflows/<name>.js`, linked as `~/.claude/workflows/`, invoked as `/<name>`.
 
 Source: [Claude Code workflows](https://code.claude.com/docs/en/workflows), read 2026-11-29. The
 docs show the API only through examples, so the template uses only the calls written below.

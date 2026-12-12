@@ -3,9 +3,9 @@ import { test, expect } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { check as save } from "../../ai/shared/hooks/checks/compact-snapshot.mjs";
-import { check as restore } from "../../ai/shared/hooks/checks/compact-restore.mjs";
-import { snapshotDirectory, snapshotName } from "../../ai/shared/hooks/compact-state.mjs";
+import { check as save } from "../../shared/hooks/checks/compact-snapshot.mjs";
+import { check as restore } from "../../shared/hooks/checks/compact-restore.mjs";
+import { snapshotDirectory, snapshotName } from "../../shared/hooks/compact-state.mjs";
 
 test("snapshot persists and restores only the same session and working directory", () => {
   const home = mkdtempSync(join(tmpdir(), "compact-state-"));

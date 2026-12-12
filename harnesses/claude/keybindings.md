@@ -2,7 +2,7 @@
 type: Guide
 title: "Claude Code keybindings"
 description: "Documents keybindings.json: the Claude Code key bindings this harness changes and why."
-resource: /ai/harnesses/claude/keybindings.md
+resource: /harnesses/claude/keybindings.md
 ---
 
 # Claude Code keybindings
@@ -11,7 +11,7 @@ Documents [`keybindings.json`](keybindings.json). JSON has no comments, so the n
 
 `keybindings.json` is installed as `~/.claude/keybindings.json` (see [`harness.toml`](harness.toml)).
 Claude Code reads it on change, without a restart. `/keybindings` opens the installed copy. A change
-made there shows as `drifted` and is replaced on the next `dotfiles claude apply`, so make changes here.
+made there shows as `drifted` and is replaced on the next `oxcatalyst apply claude`, so make changes here.
 
 The file adds bindings on top of Claude Code's defaults. A default stays active unless the file sets
 its key to `null`. Reference: <https://code.claude.com/docs/en/keybindings> (read 2026-11-29, Claude
@@ -47,7 +47,7 @@ integrated terminal, for example, opens its own find bar on `Ctrl+F`. Windows Te
 `$schema` is `https://json.schemastore.org/claude-code-keybindings.json` (the docs show the same file
 at `www.schemastore.org`). `bun run sync:claude-schemas` vendors it as
 [`schemas/claude-code-keybindings.schema.json`](schemas/claude-code-keybindings.schema.json), and
-[`tests/ai/keybindings.test.ts`](../../../tests/ai/keybindings.test.ts) validates this file against
+[`tests/harness/keybindings.test.ts`](../../../tests/harness/keybindings.test.ts) validates this file against
 it. The test also checks that `Ctrl+F` maps to `app:toggleTranscript` and that `Ctrl+O` and the
 reserved shortcuts (`Ctrl+C`, `Ctrl+D`, `Ctrl+M`, `Ctrl+[`, `Ctrl+I`, `Ctrl+H`) are untouched.
 

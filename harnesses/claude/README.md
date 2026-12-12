@@ -2,7 +2,7 @@
 type: Guide
 title: "Claude Code harness"
 description: "The image of the Claude Code user directory (`~/.claude`, or `$CLAUDE_CONFIG_DIR` when set)."
-resource: /ai/harnesses/claude/README.md
+resource: /harnesses/claude/README.md
 ---
 
 # Claude Code harness
@@ -18,15 +18,15 @@ the keybindings schema, and the hook contract, and rewrites this version.
 
 | Source | Installed as | Mode |
 |---|---|---|
-| `ai/harnesses/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | link |
-| `ai/shared/instructions/AGENTS.md` | `~/.claude/AGENTS.md` | link |
-| `ai/harnesses/claude/settings.json` | `~/.claude/settings.json` | copy, regenerated |
-| `ai/harnesses/claude/hooks/` | `~/.claude/hooks/` | link |
-| `ai/harnesses/claude/statusline/` | `~/.claude/statusline/` | link |
-| `ai/harnesses/claude/keybindings.json` | `~/.claude/keybindings.json` | copy, regenerated |
-| `ai/shared/skills/` | `~/.claude/skills/` | link |
-| `ai/shared/agents/` | `~/.claude/agents/` | link |
-| `ai/harnesses/claude/workflows/` | `~/.claude/workflows/` | link |
+| `harnesses/claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | link |
+| `shared/instructions/AGENTS.md` | `~/.claude/AGENTS.md` | link |
+| `harnesses/claude/settings.json` | `~/.claude/settings.json` | copy, regenerated |
+| `harnesses/claude/hooks/` | `~/.claude/hooks/` | link |
+| `harnesses/claude/statusline/` | `~/.claude/statusline/` | link |
+| `harnesses/claude/keybindings.json` | `~/.claude/keybindings.json` | copy, regenerated |
+| `shared/skills/` | `~/.claude/skills/` | link |
+| `shared/agents/` | `~/.claude/agents/` | link |
+| `harnesses/claude/workflows/` | `~/.claude/workflows/` | link |
 
 **Adding an item.** Skills, commands, agents, hooks and workflows are scaffolded with
 `bun run new <kind> <name> --description "..."`, which follows the
@@ -45,10 +45,10 @@ without the external-import dialog.
 
 | Command | Effect |
 |---|---|
-| `dotfiles claude status` | Report each entry as `ok`, `missing`, `conflict` or `drifted`; list `extra` entries and `foreign` files. Exit 1 when not in sync |
-| `dotfiles claude apply` | Create or repair every entry. Anything in the way is moved to `~/.claude-backups/<timestamp>/` |
-| `dotfiles claude clean` | `apply`, then move every top-level item that is neither an entry nor Claude runtime state (`[runtime].keep`) to the backup folder |
-| `dotfiles install` | Also runs `dotfiles claude apply` |
+| `oxcatalyst status claude` | Report each entry as `ok`, `missing`, `conflict` or `drifted`; list `extra` entries and `foreign` files. Exit 1 when not in sync |
+| `oxcatalyst apply claude` | Create or repair every entry. Anything in the way is moved to `~/.claude-backups/<timestamp>/` |
+| `oxcatalyst clean claude` | `apply`, then move every top-level item that is neither an entry nor Claude runtime state (`[runtime].keep`) to the backup folder |
+| `oxcatalyst install` | Also runs `oxcatalyst apply claude` |
 
 Add `--dry-run` to `apply` or `clean` to print the plan without changing anything.
 
@@ -95,7 +95,7 @@ The harness therefore does not set that flag. Plugin enablement remains controll
 
 ### Permissions (*rendered*)
 
-Rendered from [`ai/shared/policies/permissions.yaml`](../../shared/policies/permissions.yaml), which
+Rendered from [`shared/policies/permissions.yaml`](../../shared/policies/permissions.yaml), which
 explains each rule. A rule renders for Claude when it has a `claude:` binding; Codex bindings go
 under `codex:` later. Deny beats allow.
 
@@ -155,8 +155,8 @@ Claude Code does not know yet also needs an `extraKnownMarketplaces` entry. A pl
 
 ## Hooks *(rendered)*
 
-Hook intent lives in [`ai/shared/hooks/inventory.yaml`](../../shared/hooks/inventory.yaml), and the
-check logic in `ai/shared/hooks/checks/<id>.mjs`. `bun run render:claude-settings` writes the `hooks`
+Hook intent lives in [`shared/hooks/inventory.yaml`](../../shared/hooks/inventory.yaml), and the
+check logic in `shared/hooks/checks/<id>.mjs`. `bun run render:claude-settings` writes the `hooks`
 key of `settings.json` from the inventory; `bun run check:claude-settings` fails when it is stale.
 
 Every entry runs `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/run.mjs" <id>`.
@@ -193,8 +193,8 @@ No workflows are currently checked in.
 ## Checks
 
 `bun run check` renders the settings, the Codex hooks and the Codex agents in check mode, then runs
-`tests/ai`. The tests validate `settings.json` and `keybindings.json` against their vendored schemas and check that
+`tests/harness`. The tests validate `settings.json` and `keybindings.json` against their vendored schemas and check that
 `hooks` and `permissions` equal their renders. They also run every Claude-bound hook through
 `run.mjs` in Git Bash (as Claude Code does on Windows) with the fixtures in
-`tests/ai/fixtures/hooks/`, and validate each input and output against the vendored hook contract.
-`tests/ai/authoring.test.ts` fails while a scaffolded `TODO(new)` remains and checks workflow shape.
+`tests/harness/fixtures/hooks/`, and validate each input and output against the vendored hook contract.
+`tests/harness/authoring.test.ts` fails while a scaffolded `TODO(new)` remains and checks workflow shape.

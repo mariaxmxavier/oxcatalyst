@@ -2,7 +2,7 @@
 type: Reference
 title: "Hook standard"
 description: "A hook is written once as a pure check and bound per harness from one inventory entry."
-resource: /ai/shared/skills/harness-authoring/references/hooks.md
+resource: /shared/skills/harness-authoring/references/hooks.md
 ---
 
 # Hook standard
@@ -11,16 +11,16 @@ A hook is written once as a pure check and bound per harness from one inventory 
 adapters translate the check's result into each harness's output format and fail open.
 
 ```
-ai/shared/hooks/inventory.yaml            intent: id, event, matcher per harness, timeout, status
-ai/shared/hooks/checks/<id>.mjs           export function check(event) -> result
-ai/harnesses/claude/hooks/run.mjs         Claude adapter   (rendered into settings.json "hooks")
-ai/harnesses/codex/hooks/run.mjs          Codex adapter    (rendered into codex/hooks.json)
-tests/ai/fixtures/hooks/<id>/*.json       fixtures, run through every bound harness
+shared/hooks/inventory.yaml            intent: id, event, matcher per harness, timeout, status
+shared/hooks/checks/<id>.mjs           export function check(event) -> result
+harnesses/claude/hooks/run.mjs         Claude adapter   (rendered into settings.json "hooks")
+harnesses/codex/hooks/run.mjs          Codex adapter    (rendered into codex/hooks.json)
+tests/harness/fixtures/hooks/<id>/*.json       fixtures, run through every bound harness
 ```
 
 Sources: [Claude Code hooks](https://code.claude.com/docs/en/hooks),
 [Codex hooks](https://learn.chatgpt.com/docs/hooks), the vendored schemas in
-`ai/harnesses/*/schemas/`, and Skillery
+`harnesses/*/schemas/`, and Skillery
 [`hook-bindings.md`](https://github.com/meaningfy-ws/skillery/blob/develop/docs/development/hook-bindings.md).
 Read 2026-11-29.
 
@@ -37,7 +37,7 @@ export function check(event) {
 ```
 
 Hook runs print one `systemMessage` for the user: the result's `message`, else `PASS`, else
-`<id>: ok` (`ai/shared/hooks/message.mjs`). Claude's `PreCompact` is silent on success:
+`<id>: ok` (`shared/hooks/message.mjs`). Claude's `PreCompact` is silent on success:
 Claude treats its stdout as compaction instructions and discards its `systemMessage`.
 
 - Pure and fast: read stdin fields and local files only. No network, no writes, no prompts.

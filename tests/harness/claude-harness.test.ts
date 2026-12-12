@@ -177,8 +177,8 @@ describe("hooks", () => {
 });
 
 describe("catalog", () => {
-  const skillsDir = join(ROOT, "ai/shared/skills");
-  const agentsDir = join(ROOT, "ai/shared/agents");
+  const skillsDir = join(ROOT, "shared/skills");
+  const agentsDir = join(ROOT, "shared/agents");
 
   test("every skill folder has SKILL.md whose name matches the folder", () => {
     for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {

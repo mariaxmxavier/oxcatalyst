@@ -2,7 +2,7 @@
 type: Guide
 title: "Claude Code status line"
 description: "How the Claude Code status line and subagent rows are built, installed and tested."
-resource: /ai/harnesses/claude/statusline/README.md
+resource: /harnesses/claude/statusline/README.md
 ---
 
 # Claude Code status line
@@ -31,8 +31,8 @@ command) and POSIX.
 | `lib/stdin.mjs` | Adapter. Reads and parses stdin, and never blocks on a terminal |
 
 Pure modules do no I/O. They get the clock, the width and the color switch as arguments. Tests live
-in [`tests/ai/statusline.test.ts`](../../../../tests/ai/statusline.test.ts), and their stdin
-fixtures are in [`tests/ai/fixtures/statusline/`](../../../../tests/ai/fixtures/statusline).
+in [`tests/harness/statusline.test.ts`](../../../../tests/harness/statusline.test.ts), and their stdin
+fixtures are in [`tests/harness/fixtures/statusline/`](../../../../tests/harness/fixtures/statusline).
 
 ## Main line
 
@@ -67,8 +67,8 @@ branch, model, usage, context.
 Claude Code 2.1.326 and later support `AgentRow` mod rendering. The managed
 `skills/agent-rows` plugin uses the same row formatter as the legacy `--subagent` command.
 Claude discovers it as `agent-rows@skills-dir`; `claude plugin validate
-ai/harnesses/claude/mods/agent-rows` and `claude plugin test
-ai/harnesses/claude/mods/agent-rows` validate the plugin and its event handling. The legacy
+harnesses/claude/mods/agent-rows` and `claude plugin test
+harnesses/claude/mods/agent-rows` validate the plugin and its event handling. The legacy
 setting remains as a fallback until discovery and rendering have been verified in a live session.
 The mod reads the clock from Claude's API and leaves the engine's row unchanged if rendering fails.
 
@@ -115,7 +115,7 @@ status when it isn't running (`done`, `failed`, `stopped`), and finally `label`,
 | `CLAUDE_STATUSLINE_NOW` | Epoch milliseconds that replace the clock; the tests use it |
 
 To try the script by hand, pipe in a fixture:
-`node ai/harnesses/claude/statusline/statusline.mjs < input.json`.
+`node harnesses/claude/statusline/statusline.mjs < input.json`.
 
 ## Input fields used
 

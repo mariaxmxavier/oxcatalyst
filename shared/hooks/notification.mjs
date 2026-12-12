@@ -16,14 +16,14 @@ const WINDOWS_SCRIPT = `$ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 $template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
 $text = $template.GetElementsByTagName('text')
-$text.Item(0).AppendChild($template.CreateTextNode($env:DOTFILES_NOTIFY_TITLE)) > $null
-$text.Item(1).AppendChild($template.CreateTextNode($env:DOTFILES_NOTIFY_BODY)) > $null
+$text.Item(0).AppendChild($template.CreateTextNode($env:OXCATALYST_NOTIFY_TITLE)) > $null
+$text.Item(1).AppendChild($template.CreateTextNode($env:OXCATALYST_NOTIFY_BODY)) > $null
 $toast = [Windows.UI.Notifications.ToastNotification]::new($template)
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Dotfiles').Show($toast)`;
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Oxcatalyst').Show($toast)`;
 
 export function notificationCommand(notification, platform = process.platform) {
   const { title, body } = notification;
-  if (platform === "win32") return { command: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", WINDOWS_SCRIPT], env: { DOTFILES_NOTIFY_TITLE: title, DOTFILES_NOTIFY_BODY: body } };
+  if (platform === "win32") return { command: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", WINDOWS_SCRIPT], env: { OXCATALYST_NOTIFY_TITLE: title, OXCATALYST_NOTIFY_BODY: body } };
   if (platform === "darwin") return { command: "osascript", args: ["-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, body] };
   if (platform === "linux") return { command: "notify-send", args: ["--", title, body] };
   return null;

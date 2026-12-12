@@ -13,7 +13,7 @@ export function themeRows(THEMES) {
 
 export async function main(argv = process.argv.slice(2)) {
   const renderer = await loadRenderer();
-  if (!renderer) throw new Error("@vercel/beautiful-mermaid is not installed; run `bun install` in the dotfiles checkout");
+  if (!renderer) throw new Error("@vercel/beautiful-mermaid is not installed; run `bun install` in the oxcatalyst checkout");
   const rows = themeRows(renderer.THEMES);
   if (argv.includes("--json")) return void console.log(JSON.stringify(rows, null, 2));
   for (const row of rows) console.log(`${row.name.padEnd(20)} bg ${row.bg}  fg ${row.fg}`);

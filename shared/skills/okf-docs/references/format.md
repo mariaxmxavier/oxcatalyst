@@ -2,7 +2,7 @@
 type: Reference
 title: "OKF v0.3 format used here"
 description: "Summary of the OKF v0.3 format: concepts, frontmatter, indexes and bundle layout."
-resource: /ai/shared/skills/okf-docs/references/format.md
+resource: /shared/skills/okf-docs/references/format.md
 ---
 
 # OKF v0.3 format used here

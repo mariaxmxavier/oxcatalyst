@@ -1,5 +1,5 @@
 /**
- * Manifest tests for every harness image (ai/harnesses/<harness>/harness.toml): each [[entries]]
+ * Manifest tests for every harness image (harnesses/<harness>/harness.toml): each [[entries]]
  * source exists in the checkout, entry names are unique per harness, and all harnesses install
  * AGENTS.md from the one shared operating manual.
  */
@@ -10,7 +10,7 @@ import { CLAUDE_DIR, CODEX_DIR, ROOT } from "../../scripts/harness/lib.ts";
 
 type Entry = { name: string; source: string; mode: string; target?: string };
 
-const SHARED_INSTRUCTIONS = "ai/shared/instructions/AGENTS.md";
+const SHARED_INSTRUCTIONS = "shared/instructions/AGENTS.md";
 const manifests: Record<string, Entry[]> = Object.fromEntries(
   Object.entries({ claude: CLAUDE_DIR, codex: CODEX_DIR }).map(([harness, dir]) => [
     harness,
@@ -35,18 +35,18 @@ for (const [harness, entries] of Object.entries(manifests)) {
 describe("codex parity", () => {
   test("skills are child links into ~/.agents/skills, and the generated agents folder is linked", () => {
     expect(manifests.codex.find((entry) => entry.name === "skills")).toMatchObject({
-      source: "ai/shared/skills",
+      source: "shared/skills",
       mode: "children",
       target: "${HOME}/.agents/skills",
     });
-    expect(manifests.codex.find((entry) => entry.name === "agents/dotfiles")).toMatchObject({
-      source: "ai/harnesses/codex/agents",
+    expect(manifests.codex.find((entry) => entry.name === "agents/oxcatalyst")).toMatchObject({
+      source: "harnesses/codex/agents",
       mode: "link",
     });
   });
 
   test("every shared skill folder has a SKILL.md named after the folder, so the children link reaches it", () => {
-    const skillsDir = join(ROOT, "ai/shared/skills");
+    const skillsDir = join(ROOT, "shared/skills");
     const folders = readdirSync(skillsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith("."));
     expect(folders.length).toBeGreaterThan(0);
     const names: string[] = [];

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "workstation-dotfiles",
+      "name": "oxcatalyst",
       "dependencies": {
         "@resvg/resvg-js": "2.6.2",
         "@vercel/beautiful-mermaid": "0.1.5",

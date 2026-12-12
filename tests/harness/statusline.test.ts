@@ -1,8 +1,8 @@
 /**
- * Tests for the Claude Code status line (ai/harnesses/claude/statusline).
+ * Tests for the Claude Code status line (harnesses/claude/statusline).
  *
  * Unit tests cover the pure formatters and renderers. Fixture tests pipe each
- * tests/ai/fixtures/statusline/*.json input into the real entrypoint, inside a throwaway git
+ * tests/harness/fixtures/statusline/*.json input into the real entrypoint, inside a throwaway git
  * repository (or a plain folder), and compare the output with ANSI stripped. The last block runs
  * the exact commands settings.json registers, through bash (Git Bash on Windows), as Claude Code does.
  */
@@ -11,7 +11,7 @@ import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from
 import { basename, join } from "node:path";
 import { CLAUDE_DIR, CLAUDE_SETTINGS, ROOT, readJson } from "../../scripts/harness/lib.ts";
 import { cleanup, runHook, tempDir } from "./hook-fixtures.ts";
-import { stripAnsi, truncateParts, renderParts } from "../../ai/harnesses/claude/statusline/lib/ansi.mjs";
+import { stripAnsi, truncateParts, renderParts } from "../../harnesses/claude/statusline/lib/ansi.mjs";
 import {
   formatCountdown,
   formatElapsed,
@@ -22,14 +22,14 @@ import {
   remainingFromUsed,
   shortModelId,
   sumNumstat,
-} from "../../ai/harnesses/claude/statusline/lib/format.mjs";
-import { fallbackLine, renderMainLine, usageParts } from "../../ai/harnesses/claude/statusline/lib/main-line.mjs";
-import { renderSubagentRows } from "../../ai/harnesses/claude/statusline/lib/subagent-rows.mjs";
-import { parseInput } from "../../ai/harnesses/claude/statusline/lib/stdin.mjs";
+} from "../../harnesses/claude/statusline/lib/format.mjs";
+import { fallbackLine, renderMainLine, usageParts } from "../../harnesses/claude/statusline/lib/main-line.mjs";
+import { renderSubagentRows } from "../../harnesses/claude/statusline/lib/subagent-rows.mjs";
+import { parseInput } from "../../harnesses/claude/statusline/lib/stdin.mjs";
 
 const STATUSLINE_DIR = join(CLAUDE_DIR, "statusline");
 const ENTRY = join(STATUSLINE_DIR, "statusline.mjs");
-const FIXTURES = join(ROOT, "tests/ai/fixtures/statusline");
+const FIXTURES = join(ROOT, "tests/harness/fixtures/statusline");
 const NOW = 1764400000000; // 2025-11-29T07:06:40Z; fixture resets_at values are relative to this
 const NOW_S = NOW / 1000;
 
@@ -98,7 +98,7 @@ describe("format", () => {
     expect(parseRepoSlug("https://user@github.com/acme/widgets.git/")).toBe("acme/widgets");
     expect(parseRepoSlug("ssh://git@gitlab.com:2222/group/sub/repo.git")).toBe("group/sub/repo");
     expect(parseRepoSlug("https://dev.azure.com/org/project/_git/repo")).toBe("org/project/repo");
-    expect(parseRepoSlug("C:/repos/local")).toBeUndefined();
+    expect(parseRepoSlug("D:/work/local")).toBeUndefined();
     expect(parseRepoSlug("file:///srv/git/repo.git")).toBeUndefined();
     expect(parseRepoSlug("/srv/git/repo.git")).toBeUndefined();
     expect(parseRepoSlug(undefined)).toBeUndefined();

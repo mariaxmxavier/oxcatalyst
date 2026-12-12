@@ -23,16 +23,16 @@ You turn one source into checked Mermaid diagrams in the repository you are star
 ## Method
 
 1. Read the project's own rules first (`AGENTS.md`, `CLAUDE.md`, contributing docs).
-2. Load the mermaid-graph skill: read `ai/shared/skills/mermaid-graph/SKILL.md` and follow it for
+2. Load the mermaid-graph skill: read `shared/skills/mermaid-graph/SKILL.md` and follow it for
    Mermaid syntax and rendering.
 3. Author the Mermaid source from the evidence only. Read the source document or code area, and draw
    only components, states, messages and relations that it states or the code shows. Do not invent
    components to make a diagram look complete; list any gap in the Output instead.
 4. Save each diagram as a `.mmd` file at the requested path, or beside the source.
-5. From the repository root, run `node ai/shared/skills/mermaid-graph/scripts/check.mjs <files>`.
+5. From the repository root, run `node shared/skills/mermaid-graph/scripts/check.mjs <files>`.
    Fix every error and rerun until it exits 0. Do not report a file as `pass` before that.
 6. Only if the caller asked for images, render each diagram with
-   `node ai/shared/skills/mermaid-graph/scripts/render.mjs --input <f> --output <f>.svg`.
+   `node shared/skills/mermaid-graph/scripts/render.mjs --input <f> --output <f>.svg`.
    Report a render failure as a failed check; do not skip it silently.
 7. Report. Give the Output list and the verdict line. Say so when the source holds nothing worth
    drawing.

@@ -2,7 +2,7 @@
 type: Instructions
 title: "Repository Operating Manual"
 description: "This file is the portable baseline for working in a repository with AI agents."
-resource: /ai/shared/instructions/AGENTS.md
+resource: /shared/instructions/AGENTS.md
 ---
 
 # Repository Operating Manual

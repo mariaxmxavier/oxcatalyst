@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { check, PASS } from "../../ai/shared/hooks/checks/mermaid-validate.mjs";
+import { check, PASS } from "../../shared/hooks/checks/mermaid-validate.mjs";
 
 const dirs: string[] = [];
 afterEach(() => {

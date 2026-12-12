@@ -41,7 +41,7 @@ describe("hooks", () => {
   const codexHome = tempDir("codex-harness-");
   mkdirSync(join(codexHome, "hook-adapters"), { recursive: true });
   const kind = process.platform === "win32" ? "junction" : "dir";
-  symlinkSync(join(CODEX_DIR, "hooks"), join(codexHome, "hook-adapters", "dotfiles"), kind);
+  symlinkSync(join(CODEX_DIR, "hooks"), join(codexHome, "hook-adapters", "oxcatalyst"), kind);
 
   const registered = new Map<string, { command: string; commandWindows?: string }>();
   for (const groups of Object.values(hooksJson.hooks as Record<string, any[]>)) {

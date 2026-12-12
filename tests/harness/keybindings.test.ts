@@ -1,8 +1,8 @@
 /**
- * Conformance test for ai/harnesses/claude/keybindings.json (installed as ~/.claude/keybindings.json).
+ * Conformance test for harnesses/claude/keybindings.json (installed as ~/.claude/keybindings.json).
  *
  * Validates the file against the keybindings schema vendored by scripts/harness/sync-claude-schemas.ts,
- * and pins the intent documented in ai/harnesses/claude/keybindings.md: Ctrl+F toggles the
+ * and pins the intent documented in harnesses/claude/keybindings.md: Ctrl+F toggles the
  * transcript (details) view in the Global context, Ctrl+O keeps its default, and no reserved
  * shortcut is rebound.
  */

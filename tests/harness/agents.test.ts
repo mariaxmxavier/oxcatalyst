@@ -1,7 +1,7 @@
 /**
  * Shared agent catalog: the `metadata.harnesses` opt-out (an agent that leaves out Codex gets no
  * Codex TOML, one without the field goes to every harness), its validation, and that the checked-in
- * ai/harnesses/codex/agents/ directory equals the render of ai/shared/agents/.
+ * harnesses/codex/agents/ directory equals the render of shared/agents/.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { parseAgent, planCodexAgents, renderCodexAgent } from "../../scripts/harness/agents.ts";
 import { CODEX_DIR, ROOT } from "../../scripts/harness/lib.ts";
 
-const SHARED = join(ROOT, "ai/shared/agents");
+const SHARED = join(ROOT, "shared/agents");
 const GENERATED = join(CODEX_DIR, "agents");
 
 const agentText = (name: string, extra = "") =>
@@ -60,7 +60,7 @@ describe("metadata.harnesses", () => {
 });
 
 describe("checked-in Codex agents", () => {
-  test("ai/harnesses/codex/agents/ matches the render of ai/shared/agents/", () => {
+  test("harnesses/codex/agents/ matches the render of shared/agents/", () => {
     const agents = readdirSync(SHARED)
       .filter((file) => file.endsWith(".md"))
       .map((file) => parseAgent(read(join(SHARED, file)), file));

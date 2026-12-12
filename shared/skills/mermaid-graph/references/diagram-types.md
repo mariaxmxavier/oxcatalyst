@@ -2,7 +2,7 @@
 type: Reference
 title: "Mermaid diagram types"
 description: "Syntax cheat sheet for the Mermaid types the renderer draws, the header words the lint accepts, and the errors check.mjs reports."
-resource: /ai/shared/skills/mermaid-graph/references/diagram-types.md
+resource: /shared/skills/mermaid-graph/references/diagram-types.md
 ---
 
 # Mermaid diagram types
