@@ -27,7 +27,7 @@ This file is the portable baseline for working in a repository with AI agents. F
 
 ## Orchestration and workers
 
-Ruflo coordination is optional for repositories that have not enabled it. When enabled, choose one task coordinator as the source of truth for task creation, assignment, dependencies, retry, cancellation, and completion. Clients and workers must not create a competing task queue.
+Task coordination is optional for repositories that have not enabled it. When enabled, choose one task coordinator as the source of truth for task creation, assignment, dependencies, retry, cancellation, and completion. Clients and workers must not create a competing task queue.
 
 - Create or retrieve the coordinator task before launching a worker. Store a stable request or attempt ID so duplicate client delivery can be recognized.
 - Keep task state separate from process state. A running terminal does not prove that a task is complete, and a coordinator outage does not prove that the worker stopped.
@@ -64,3 +64,5 @@ Keep upstream versions reproducible with immutable revisions and lockfiles. "Lat
 ## Project-specific commands
 
 The repository owns its build, type-check, test, and review commands. Record them in the project-level `AGENTS.md` and keep them current when scripts change. If a command cannot run because a tool, credential, service, or provider is missing, record exactly what is missing and the remaining validation gap.
+
+@C:\Users\dudax\.codex\RTK.md

@@ -6,7 +6,6 @@ Harness-neutral skills, agents, hooks, policies and instructions.
 * [commands/](commands/index.md) - Reserved for shared slash commands.
 * [hooks/](hooks/index.md) - Harness-neutral hook checks, their inventory and shared helpers.
 * [instructions/](instructions/index.md) - Shared operating manual installed as AGENTS.md.
-* [mcp/](mcp/index.md) - Shared MCP servers (Ruflo).
+* [mcp/](mcp/index.md) - Shared MCP server configuration.
 * [policies/](policies/index.md) - Shared permission intent.
-* [ruflo/](ruflo/index.md) - Ruflo assets vendored from the pinned upstream revision (see UPSTREAM.md there).
 * [skills/](skills/index.md) - Shared skills installed in Claude Code and Codex.

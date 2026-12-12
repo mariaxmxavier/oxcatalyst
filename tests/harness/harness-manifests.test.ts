@@ -47,7 +47,7 @@ describe("codex parity", () => {
 
   test("every shared skill folder has a SKILL.md named after the folder, so the children link reaches it", () => {
     const skillsDir = join(ROOT, "ai/shared/skills");
-    const folders = readdirSync(skillsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    const folders = readdirSync(skillsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith("."));
     expect(folders.length).toBeGreaterThan(0);
     const names: string[] = [];
     const problems: string[] = [];

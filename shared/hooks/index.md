@@ -10,4 +10,3 @@ Harness-neutral hook checks, their inventory and shared helpers.
 * [notification.mjs](notification.mjs.md) - Cross-platform desktop notification construction and detached delivery.
 * [python-docstrings.py](python-docstrings.py.md) - Report common missing Google-style Python docstring sections.
 * [python-files.mjs](python-files.mjs.md) - Resolve edited Python files without permitting paths outside the working directory.
-* [ruflo.mjs](ruflo.mjs.md) - Runs Ruflo hook subcommands for the translated Ruflo checks: resolves the runtime, sends the event on stdin and fails open.

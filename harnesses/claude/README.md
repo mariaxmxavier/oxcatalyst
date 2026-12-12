@@ -174,14 +174,6 @@ check, and prints a system message, except for `PreCompact`, whose stdout must r
 | `desktop-notify-stop` | Stop | any | Sends a generic desktop notification when the main agent produces a response |
 | `mermaid-validate` | PostToolUse | Write\|Edit | Validates Mermaid diagrams written by a file edit; blocks on syntax errors |
 | `mermaid-prompt` | UserPromptSubmit | any | Adds context to load `mermaid-graph` for diagram requests |
-| `ruflo-pre-bash` | PreToolUse | Bash | Runs Ruflo's pre-bash gate; denies the call when the gate exits 2 |
-| `ruflo-post-edit` | PostToolUse | Write\|Edit\|MultiEdit | Runs Ruflo's post-edit hook on files a file-edit tool just wrote |
-| `ruflo-compact-manual` | PreCompact | manual | Runs Ruflo's compaction hook, then session-end, before a manual compact (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
-| `ruflo-compact-auto` | PreCompact | auto | Runs Ruflo's compaction hook, then session-end, before an automatic compact (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
-| `ruflo-route` | UserPromptSubmit | any | Runs Ruflo's route hook on each prompt and adds its routing context |
-| `ruflo-session-restore` | SessionStart | any | Runs Ruflo's session-restore hook and adds the restored session context |
-| `ruflo-auto-memory-import` | SessionStart | any | Imports Claude auto-memory through the Ruflo runtime at session start (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
-| `ruflo-auto-memory-sync` | Stop | any | Syncs Claude auto-memory through the Ruflo runtime when a response finishes (unverified: the pinned Ruflo 3.80.12 `hooks --help` does not list this subcommand, so the hook allows every call) |
 
 Claude runs Stop hooks in parallel. A response notification can therefore appear before another
 Stop hook blocks and resumes work; it means a response was produced, not that the task is complete.
@@ -196,17 +188,7 @@ Codex has no workflow runtime. Scaffold one with `bun run new workflow <name> --
 the script rules are in the skill's
 [`references/workflows.md`](../../shared/skills/harness-authoring/references/workflows.md).
 
-| Workflow | Does |
-|---|---|
-| `hive-mind-spawn` | Ruflo `hive-mind spawn`: a queen plans, workers run in parallel, and an odd panel of voters approves or rejects the combined result by majority |
-| `sparc-pipeline` | Ruflo `sparc run sparc`: the five SPARC phases in order, each receiving the earlier phase outputs |
-| `sparc-tdd` | Ruflo SPARC `tdd` mode: one test-first cycle per behavior; a cycle stops the run when its test does not fail first or does not pass after the change |
-| `swarm-analysis` | Ruflo `swarm --strategy analysis`: read-only analysts per scope item in parallel, then one reporter merges the findings |
-| `swarm-development` | Ruflo `swarm --strategy development`: architect, coder, tester and reviewer roles run in waves |
-| `swarm-maintenance` | Ruflo `swarm --strategy maintenance`: four steps in sequence; a step that does not report ok stops the run |
-| `swarm-optimization` | Ruflo `swarm --strategy optimization`: profiles the target, then optimizes and verifies each hotspot; a change counts only when re-measured |
-| `swarm-research` | Ruflo `swarm --strategy research`: parallel researchers, parallel verifiers, and one writer who synthesizes the verified findings |
-| `swarm-testing` | Ruflo `swarm --strategy testing`: one tester per test area in parallel; one triager groups the failures |
+No workflows are currently checked in.
 
 ## Checks
 

@@ -14,3 +14,5 @@ Block-level HTML comments like this one are stripped before the file reaches Cla
 @~/.claude/AGENTS.md
 
 Follow the instructions in the repository where you are working.
+
+@RTK.md

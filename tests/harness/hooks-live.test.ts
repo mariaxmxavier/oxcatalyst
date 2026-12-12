@@ -7,7 +7,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanup, RUFLO_STUB, runHook, tempDir } from "./hook-fixtures.ts";
+import { cleanup, runHook, tempDir } from "./hook-fixtures.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const CLAUDE_DIR = join(ROOT, "ai/harnesses/claude");
@@ -42,7 +42,7 @@ function call(event: string, id: string, fields: Record<string, unknown> = {}) {
   const started = Date.now();
   const result = runHook(hook, {
     cwd,
-    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir, XAVIER_RUFLO_CLI: RUFLO_STUB },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
     stdin: JSON.stringify({ session_id: "live", transcript_path: transcript, cwd, hook_event_name: event, ...fields }),
   });
   expect(result.exitCode).toBe(0);
@@ -95,10 +95,7 @@ describe("hooks on a created file", () => {
   test("okf-docs blocks until the created file is documented, then allows", () => {
     const blocked = call("Stop", "okf-docs", { stop_hook_active: false });
     expect(blocked.decision).toBe("block");
-<<<<<<< HEAD
-=======
     expect(blocked.reason).not.toContain("demo.py.md");
->>>>>>> xavier/a-assets
     expect(blocked.reason).toContain("index.md (missing)");
 
     writeFileSync(join(cwd, "index.md"), '---\nokf_version: "0.3"\n---\n\n# demo\n');
