@@ -55,12 +55,13 @@ export async function readRtkFacts({
   cacheFile = join(tmpdir(), CACHE_NAME),
   now = Date.now(),
 } = {}) {
+  const executable = env.OXIDE_RTK_PATH || "rtk";
   const cached = readCache(cacheFile);
-  if (cached && now - cached.at >= 0 && now - cached.at < RTK_CACHE_TTL_MS) {
+  // An entry written for another executable is never served: it describes a different RTK.
+  if (cached && cached.exe === executable && now - cached.at >= 0 && now - cached.at < RTK_CACHE_TTL_MS) {
     return cached.rtk ?? undefined;
   }
 
-  const executable = env.OXIDE_RTK_PATH || "rtk";
   let rtk;
   try {
     const out = await exec(executable, ["gain", "-f", "json"], { timeout: Math.min(timeoutMs, RTK_TIMEOUT_MS), env });
@@ -68,6 +69,6 @@ export async function readRtkFacts({
   } catch {
     rtk = undefined;
   }
-  writeCache(cacheFile, { at: now, rtk: rtk ?? null });
+  writeCache(cacheFile, { at: now, exe: executable, rtk: rtk ?? null });
   return rtk;
 }

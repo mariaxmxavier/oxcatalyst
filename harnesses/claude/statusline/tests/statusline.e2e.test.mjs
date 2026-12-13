@@ -27,9 +27,11 @@ function run(args, stdin, extraEnv = {}) {
     OXIDE_RTK_PATH: join(scratch, "no-such-rtk.exe"),
     ...extraEnv,
   };
+  // Point the temp dir at scratch so the live RTK cache in the real temp folder is never read or written.
+  const isolated = { ...env, TMPDIR: scratch, TMP: scratch, TEMP: scratch };
   return spawnSync(process.execPath, [ENTRY, ...args], {
     input: stdin,
-    env,
+    env: isolated,
     encoding: "utf8",
     timeout: 10_000,
     windowsHide: true,

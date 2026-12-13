@@ -106,11 +106,22 @@ describe("renderStatusLine", () => {
     assert.ok(stripAnsi(narrow).length <= 100 - 4, "fits COLUMNS minus 4");
   });
 
-  test("width fitting keeps at least one segment, even when nothing fits", () => {
+  test("width fitting keeps one segment, truncated to fit when nothing else does", () => {
     const line = renderStatusLine(fixture("full-rate-limits.json"), FULL_FACTS, { now: NOW, color: false, columns: 8 });
     assert.ok(line.length > 0);
     assert.equal(line.includes(" │ "), false, "only one segment is left");
     assert.equal(line.includes("rtk"), false);
+    assert.ok(Array.from(line).length <= 8 - 4, "the surviving segment is cut to COLUMNS minus 4");
+    assert.ok(line.endsWith("…"), "a cut segment ends with an ellipsis");
+  });
+
+  test("a very narrow COLUMNS never overflows, for any fixture", () => {
+    for (const name of ["full-rate-limits.json", "high-usage.json", "no-git.json", "no-rate-limits.json"]) {
+      for (const columns of [5, 12, 15, 20, 30]) {
+        const line = renderStatusLine(fixture(name), FULL_FACTS, { now: NOW, color: false, columns });
+        assert.ok(Array.from(line).length <= columns - 4, `${name} at ${columns} columns: ${line}`);
+      }
+    }
   });
 
   test("width is measured in code points, not UTF-16 units", () => {

@@ -152,6 +152,16 @@ describe("readRtkFacts", () => {
     assert.equal(calls.length, 1);
   });
 
+  test("a cache entry for another executable is never served", async () => {
+    const cacheFile = join(scratch, "rtk-f.json");
+    const first = fakeExec({ "C:/one/rtk.exe": GAIN });
+    await readRtkFacts({ env: { OXIDE_RTK_PATH: "C:/one/rtk.exe" }, exec: first.exec, cacheFile, now: 1000 });
+    const second = fakeExec({ "C:/two/rtk.exe": new Error("ENOENT") });
+    const rtk = await readRtkFacts({ env: { OXIDE_RTK_PATH: "C:/two/rtk.exe" }, exec: second.exec, cacheFile, now: 2000 });
+    assert.equal(rtk, undefined, "the other binary's cached success is not reused");
+    assert.equal(second.calls.length, 1, "the second binary actually ran");
+  });
+
   test("a corrupt cache file is ignored", async () => {
     const cacheFile = join(scratch, "rtk-e.json");
     writeFileSync(cacheFile, "{broken");

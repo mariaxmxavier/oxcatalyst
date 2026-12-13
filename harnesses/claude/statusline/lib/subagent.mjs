@@ -65,7 +65,8 @@ export function taskParts(task, now = 0) {
   return taskGroups(task, now).flatMap((group, index) => (index ? [SEPARATOR, ...group] : group));
 }
 
-export function renderSubagentRows(input, { now = 0, columns, color = true } = {}) {
+/** Public: re-exported as render.mjs renderSubagentRows. Accepts a missing input. */
+export function renderSubagentRows(input, { now = Date.now(), columns, color = true } = {}) {
   const tasks = Array.isArray(input?.tasks) ? input.tasks : [];
   const width = isNumber(columns ?? input?.columns) && (columns ?? input.columns) > 0 ? (columns ?? input.columns) : undefined;
   return tasks
