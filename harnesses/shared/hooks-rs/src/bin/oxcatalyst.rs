@@ -72,6 +72,7 @@ fn main() -> ExitCode {
                 if options.flags.verbose
                     || options.flags.dry_run
                     || line.starts_with("skip ")
+                    || line.starts_with("herdr    restart ")
                     || options.action == Action::Status
                 {
                     println!(

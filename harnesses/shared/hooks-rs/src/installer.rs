@@ -312,12 +312,21 @@ pub fn uninstall(layout: &Layout, dry_run: bool) -> io::Result<Vec<String>> {
 }
 
 pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
+    let environment_before = user_environment_snapshot();
     let oxide_repo = oxide_repo(&layout.root)?;
     ensure_command("cargo")?;
     let mut output = build_hook_binaries(&layout.root, flags.verbose, flags.dry_run)?;
     add_user_path(&[layout.root.join("scripts")], flags.dry_run, &mut output)?;
     output.extend(sync(layout, flags.force, flags.dry_run)?);
     output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), flags.dry_run)?);
+    let plugin = std::path::absolute(
+        layout
+            .root
+            .join("harnesses")
+            .join("herdr")
+            .join("zoetrope-plugin"),
+    )?;
+    output.extend(herdr::link_plugin(&herdr::bin(), &plugin, flags.dry_run)?);
     if flags.dry_run {
         // A real run compiles and runs oxide through cargo; dry-run only reports it.
         output.push(format!(
@@ -328,6 +337,9 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
         run_oxide_install(&oxide_repo, flags)?;
     }
     configure_oxide(layout, flags.dry_run, &mut output)?;
+    if !flags.dry_run {
+        output.extend(restart_note(&environment_before, &user_environment_snapshot()));
+    }
     Ok(output)
 }
 
@@ -432,6 +444,47 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
     let mut output = result?;
     output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), false)?);
     Ok(output)
+}
+
+/// User environment values that Oxide and the agents read at process start.
+#[cfg_attr(not(windows), allow(dead_code))]
+const ENV_KEYS: &[&str] = &["PATH", "CODEX_HOME", "CLAUDE_CODE_GIT_BASH_PATH"];
+
+/// The user-level values in `ENV_KEYS`. Only Windows keeps them in the registry; elsewhere the
+/// snapshot is empty and no restart is ever reported.
+fn user_environment_snapshot() -> BTreeMap<String, String> {
+    #[cfg(windows)]
+    {
+        use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+        let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Environment") else {
+            return BTreeMap::new();
+        };
+        ENV_KEYS
+            .iter()
+            .filter_map(|name| {
+                key.get_value::<String, _>(name)
+                    .ok()
+                    .map(|value| ((*name).to_owned(), value))
+            })
+            .collect()
+    }
+    #[cfg(not(windows))]
+    {
+        BTreeMap::new()
+    }
+}
+
+/// Herdr panes and terminals keep the environment they started with, so a changed user
+/// environment needs a restart before Workers see it.
+fn restart_note(
+    before: &BTreeMap<String, String>,
+    after: &BTreeMap<String, String>,
+) -> Option<String> {
+    (before != after).then(|| {
+        "herdr    restart Herdr panes and terminals: user environment changed, \
+         so Workers only see it after a restart"
+            .to_owned()
+    })
 }
 
 /// Where Herdr writes the Claude and Codex entries that Oxcatalyst verifies.
@@ -1315,6 +1368,18 @@ fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn restart_is_reported_only_when_user_environment_changed() {
+        let before: BTreeMap<String, String> =
+            [("PATH".to_owned(), "a".to_owned())].into_iter().collect();
+        assert!(restart_note(&before, &before).is_none());
+        let mut after = before.clone();
+        after.insert("CODEX_HOME".into(), "C:/Users/u/.codex".into());
+        let note = restart_note(&before, &after).expect("changed env must report restart");
+        assert!(note.contains("restart"), "{note}");
+        assert!(note.contains("Herdr"), "{note}");
+    }
 
     fn temp_root() -> PathBuf {
         std::env::temp_dir().join(format!(

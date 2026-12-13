@@ -11,6 +11,8 @@ Herdr plugin that opens a [Zoetrope](https://github.com/furkankly/zoetrope) exec
 
 ## Build and link
 
+`oxcatalyst install` runs the link step below for you. To link by hand:
+
 ```powershell
 cargo build --release --manifest-path harnesses/herdr/zoetrope-plugin/Cargo.toml
 herdr plugin link C:\repos\config\oxcatalyst\harnesses\herdr\zoetrope-plugin
