@@ -85,7 +85,13 @@ fn stub_zoetrope(dir: &Path) -> PathBuf {
 fn live_check_command() -> Command {
     let mut command = Command::new("pwsh");
     command
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+        ])
         .arg(script());
     command
 }
