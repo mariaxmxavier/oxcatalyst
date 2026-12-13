@@ -14,8 +14,12 @@ mod compact_snapshot;
 mod desktop_notification;
 #[path = "../harness_session_start.rs"]
 mod harness_session_start;
+#[path = "../oxide_claude.rs"]
+mod oxide_claude;
 #[path = "../oxide_codex.rs"]
 mod oxide_codex;
+#[path = "../oxide_doctor.rs"]
+mod oxide_doctor;
 #[path = "../okf_docs.rs"]
 mod okf_docs;
 #[path = "../python_docstrings.rs"]
@@ -146,11 +150,12 @@ fn run() -> Result<(), String> {
             (oxcatalyst_hooks::check(&id, &event, &cwd), None)
         }
         "harness-session-start" => {
-            let result = harness_session_start::check(&event);
-            let result = if harness == "codex" && result.is_some() {
-                oxide_codex::augment(result, &home_dir())
-            } else {
-                result
+            let session = harness_session_start::check(&event);
+            let result = match harness.as_str() {
+                _ if session.is_none() => None,
+                "codex" => oxide_codex::augment(session, &home_dir()),
+                "claude" => oxide_claude::augment(session, &home_dir()),
+                _ => session,
             };
             (result, Some(harness_session_start::PASS))
         }
