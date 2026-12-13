@@ -3,3 +3,4 @@ node_modules/
 scripts/oxcatalyst.exe
 scripts/oxcatalyst-hitl-loop.exe
 scripts/oxcatalyst-wizard.exe
+harnesses/herdr/zoetrope-plugin/target/
