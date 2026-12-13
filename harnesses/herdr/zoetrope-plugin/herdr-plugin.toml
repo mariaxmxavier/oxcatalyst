@@ -1,0 +1,33 @@
+id = "oxcatalyst.zoetrope"
+name = "zoetrope"
+version = "0.1.0"
+description = "Open a Zoetrope execution graph for the focused Claude or Codex pane (Windows build)."
+platforms = ["windows"]
+min_herdr_version = "0.8.2"
+
+[[panes]]
+id = "graph"
+title = "zoetrope"
+placement = "overlay"
+command = ["target/release/zoetrope-plugin.exe", "pane"]
+
+[[actions]]
+id = "open"
+title = "Open Zoetrope graph"
+description = "Open or close the Zoetrope graph for the focused pane."
+contexts = ["pane", "workspace"]
+command = ["target/release/zoetrope-plugin.exe", "open"]
+
+[[actions]]
+id = "open-split"
+title = "Open Zoetrope graph in split"
+description = "Open the Zoetrope graph in a split beside the focused pane."
+contexts = ["pane", "workspace"]
+command = ["target/release/zoetrope-plugin.exe", "open", "split"]
+
+[[actions]]
+id = "open-tab"
+title = "Open Zoetrope graph in tab"
+description = "Open the Zoetrope graph in a new tab."
+contexts = ["pane", "workspace"]
+command = ["target/release/zoetrope-plugin.exe", "open", "tab"]
