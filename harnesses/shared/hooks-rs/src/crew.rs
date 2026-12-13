@@ -1,15 +1,18 @@
 //! Resolves a crew Role's Duty and Profile into agent launch flags.
 //!
-//! The config is herdr-crew's `.herdr/crew.toml`. Duties and the tier table
-//! follow herdr-crew's `docs/models.md`; the `default` Profile is
-//! Oxcatalyst's own.
+//! The config is herdr-crew's `.herdr/crew.toml`. Duties follow herdr-crew's
+//! naming rules and the tier table comes from the tracked herdr-crew snapshot
+//! (see `herdr_crew`). The `default` Profile is Oxcatalyst's own.
 
+use crate::herdr_crew::{Tiers, parse_snapshot};
 use serde::Deserialize;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 const DEFAULT_CONFIG: &str = ".herdr/crew.toml";
-const USAGE: &str =
-    "usage: oxcatalyst crew flags <role> --agent <claude|codex> [--config <path>]";
+const USAGE: &str = "usage: oxcatalyst crew flags <role> --agent <claude|codex> [--config <path>]";
 
 #[derive(Debug, Deserialize)]
 struct CrewFile {
@@ -149,15 +152,17 @@ impl Agent {
         }
     }
 
-    fn tier_model(self, tier: Tier) -> &'static str {
-        match (self, tier) {
-            (Self::Claude, Tier::Frontier) => "fable",
-            (Self::Claude, Tier::Strong) => "opus",
-            (Self::Claude, Tier::Standard) => "sonnet",
-            (Self::Claude, Tier::Light) => "haiku",
-            (Self::Codex, Tier::Frontier | Tier::Strong) => "gpt-6.2-astra",
-            (Self::Codex, Tier::Standard) => "gpt-6.2-sol",
-            (Self::Codex, Tier::Light) => "gpt-6-luna",
+    /// The model this agent uses for a tier, from the tracked herdr-crew snapshot.
+    fn tier_model(self, tier: Tier, tiers: &Tiers) -> String {
+        let models = match tier {
+            Tier::Frontier => &tiers.frontier,
+            Tier::Strong => &tiers.strong,
+            Tier::Standard => &tiers.standard,
+            Tier::Light => &tiers.light,
+        };
+        match self {
+            Self::Claude => models.claude.clone(),
+            Self::Codex => models.codex.clone(),
         }
     }
 }
@@ -168,6 +173,7 @@ fn resolve_flags(
     duty: Duty,
     agent: Agent,
     role: &RoleFile,
+    tiers: &Tiers,
 ) -> Vec<String> {
     let cell = profile.cell(duty);
     let overrides = match agent {
@@ -177,7 +183,7 @@ fn resolve_flags(
     let model = overrides
         .model
         .clone()
-        .or_else(|| cell.map(|(tier, _)| agent.tier_model(tier).to_string()));
+        .or_else(|| cell.map(|(tier, _)| agent.tier_model(tier, tiers)));
     let effort = match agent {
         Agent::Claude => overrides.effort.clone(),
         Agent::Codex => overrides.reasoning_effort.clone(),
@@ -202,18 +208,17 @@ fn resolve_flags(
                 flags.extend(["-c".to_string(), format!("model={model}")]);
             }
             if let Some(effort) = effort {
-                flags.extend([
-                    "-c".to_string(),
-                    format!("model_reasoning_effort={effort}"),
-                ]);
+                flags.extend(["-c".to_string(), format!("model_reasoning_effort={effort}")]);
             }
         }
     }
     flags
 }
 
-/// Runs `oxcatalyst crew ...` and returns the line to print.
-pub fn run(args: &[String]) -> Result<String, String> {
+/// Runs `oxcatalyst crew flags ...` and returns the line to print.
+///
+/// `snapshot` is the tracked herdr-crew snapshot that supplies the tier table.
+pub fn run(args: &[String], snapshot: &Path) -> Result<String, String> {
     if args.first().map(String::as_str) != Some("flags") {
         return Err(USAGE.to_string());
     }
@@ -238,14 +243,21 @@ pub fn run(args: &[String]) -> Result<String, String> {
         .ok_or_else(|| format!("unknown agent '{agent_text}' (use claude or codex)"))?;
     let path = config.unwrap_or_else(|| PathBuf::from(DEFAULT_CONFIG));
 
+    let snapshot_text = fs::read_to_string(snapshot)
+        .map_err(|error| format!("cannot read {}: {error}", snapshot.display()))?;
+    let tiers = parse_snapshot(&snapshot_text)?.tiers;
+
     let text = fs::read_to_string(&path)
         .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     let crew: CrewFile = toml::from_str(&text)
         .map_err(|error| format!("invalid crew config {}: {error}", path.display()))?;
 
-    let profile_name = crew.profile.clone().unwrap_or_else(|| "default".to_string());
-    let profile = Profile::parse(&profile_name)
-        .ok_or_else(|| format!("unknown profile '{profile_name}'"))?;
+    let profile_name = crew
+        .profile
+        .clone()
+        .unwrap_or_else(|| "default".to_string());
+    let profile =
+        Profile::parse(&profile_name).ok_or_else(|| format!("unknown profile '{profile_name}'"))?;
     let role = crew
         .roles
         .iter()
@@ -256,5 +268,5 @@ pub fn run(args: &[String]) -> Result<String, String> {
         None => Duty::guess(&role.name),
     };
 
-    Ok(resolve_flags(profile, duty, agent, role).join(" "))
+    Ok(resolve_flags(profile, duty, agent, role, &tiers).join(" "))
 }

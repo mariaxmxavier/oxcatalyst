@@ -42,12 +42,25 @@ reasoning_effort = "high"
 
 ## Tier table
 
+The tier table is read from the tracked snapshot `harnesses/shared/herdr-crew/upstream.toml`, which `oxcatalyst update` refreshes (see below). Current values:
+
 | Tier | Claude | Codex |
 | --- | --- | --- |
 | frontier | `fable` | `gpt-6.2-astra` |
 | strong | `opus` | `gpt-6.2-astra` |
 | standard | `sonnet` | `gpt-6.2-sol` |
 | light | `haiku` | `gpt-6-luna` |
+
+## Upstream tracking
+
+herdr-crew publishes no binaries, so `oxcatalyst update` keeps a research clone of `rarce/herdr-crew` and tracks two things from it: the tier table in `docs/models.md` and the `"version"` const of the status schema in `src/board/schema.rs`.
+
+- The research clone lives at `%USERPROFILE%\.oxcatalyst\research\herdr-crew`. Set `OXCATALYST_HERDR_CREW_CLONE` to move it. The folder must not be a PATH entry or contain one; the command refuses otherwise.
+- `oxcatalyst crew clone-dir` prints the folder that will be used.
+- `oxcatalyst update` clones the repo (or fast-forwards it), then runs `crew track`.
+- `oxcatalyst crew track [--clone <path>]` reads a clone without fetching. It prints one line per changed tier model, or `in sync`, and rewrites the snapshot.
+- A status schema version change prints a `warning:` line and still refreshes the snapshot. Review `src/crew.rs` and this page before trusting the new tiers.
+- A clone without a readable tier table fails and leaves the snapshot unchanged.
 
 ## Output
 
