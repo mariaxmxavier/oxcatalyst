@@ -1,0 +1,22 @@
+# herdr-crew upstream snapshot (rarce/herdr-crew docs/models.md and src/board/schema.rs).
+# Refreshed by `oxcatalyst update` from the research clone; do not edit by hand.
+# `oxcatalyst crew track` rewrites it from a clone; `crew flags` reads the tier table.
+
+source = "rarce/herdr-crew"
+status_schema_version = 1
+
+[tiers.frontier]
+claude = "fable"
+codex = "gpt-6.2-astra"
+
+[tiers.strong]
+claude = "opus"
+codex = "gpt-6.2-astra"
+
+[tiers.standard]
+claude = "sonnet"
+codex = "gpt-6.2-sol"
+
+[tiers.light]
+claude = "haiku"
+codex = "gpt-6-luna"

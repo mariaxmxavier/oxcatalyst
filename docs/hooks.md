@@ -36,6 +36,14 @@ declared matcher, the declared integration version (Claude v11, Codex v10), and 
 hook entry per agent. Any mismatch fails the command. `oxcatalyst status` reports the same drift
 without installing. Herdr's hook scripts (`herdr-agent-state.*`) are gitignored in `hooks/`.
 
+## Zoetrope plugin link
+
+`oxcatalyst install` registers the Windows Zoetrope plugin in `harnesses/herdr/zoetrope-plugin`
+with `herdr plugin link <folder>`, after the Herdr hook check. The folder must hold
+`herdr-plugin.toml`. A real install also reports a restart line when the user `PATH`, `CODEX_HOME`
+or `CLAUDE_CODE_GIT_BASH_PATH` changed, because Herdr panes and terminals keep the environment they
+started with. `update` does not link the plugin again.
+
 ## Lifecycle hooks
 
 - PreToolUse: `uv-preference`, `npm-script-preference`, `no-poll-loops`.
