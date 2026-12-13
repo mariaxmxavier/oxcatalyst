@@ -29,7 +29,8 @@ fn script() -> PathBuf {
 
 const CLAUDE_PANE_JSON: &str = r#"{"result":{"pane":{"pane_id":"w-claude","agent":"claude","agent_session":{"source":"hook","agent":"claude","kind":"id","value":"sess-claude-1"}},"type":"pane_info"}}"#;
 const CODEX_PANE_JSON: &str = r#"{"result":{"pane":{"pane_id":"w-codex","agent":"codex","agent_session":{"source":"hook","agent":"codex","kind":"id","value":"sess-codex-1"}},"type":"pane_info"}}"#;
-const AGENT_JSON: &str = r#"{"result":{"agent":{"name":"live-claude","status":"idle"},"type":"agent_info"}}"#;
+const AGENT_JSON: &str =
+    r#"{"result":{"agent":{"name":"live-claude","status":"idle"},"type":"agent_info"}}"#;
 
 /// A stub `herdr` that logs every call and answers the calls the check makes from files
 /// in its own folder. `agent start` fails when `fail-start` exists.
@@ -104,7 +105,13 @@ fn run_check(herdr: &Path, zoetrope: &Path, extra: &[&str]) -> Output {
         .arg(zoetrope)
         .args(["-Rtk"])
         .arg(herdr.with_file_name("rtk-stub.cmd"))
-        .args(["-ClaudePane", "w-claude", "-CodexPane", "w-codex", "-SkipZoeProcessCheck"])
+        .args([
+            "-ClaudePane",
+            "w-claude",
+            "-CodexPane",
+            "w-codex",
+            "-SkipZoeProcessCheck",
+        ])
         .args(extra)
         .output()
         .expect("pwsh should run")
@@ -160,7 +167,10 @@ fn missing_pane_ids_fail_without_starting_any_agent() {
         .unwrap();
 
     assert!(!output.status.success(), "{}", text(&output));
-    assert!(!calls(&dir).contains("agent start"), "no agent should start");
+    assert!(
+        !calls(&dir).contains("agent start"),
+        "no agent should start"
+    );
 }
 
 #[test]
@@ -197,7 +207,10 @@ fn happy_path_starts_both_workers_checks_output_and_opens_zoe_for_the_focused_wo
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     let plugin = fs::read_to_string(log_path).unwrap();
-    assert!(plugin.contains("pane"), "zoetrope must run its pane entry: {plugin}");
+    assert!(
+        plugin.contains("pane"),
+        "zoetrope must run its pane entry: {plugin}"
+    );
     assert!(
         plugin.contains(r#""focused_pane_id":"w-claude""#),
         "zoe must target the focused Claude worker: {plugin}"
@@ -215,7 +228,10 @@ fn agent_start_failure_stops_the_run_and_names_the_step() {
     let out = text(&output);
     assert!(!output.status.success(), "{out}");
     assert!(out.contains("agent start"), "{out}");
-    assert!(!calls(&dir).contains("agent prompt"), "no prompt after a failed start");
+    assert!(
+        !calls(&dir).contains("agent prompt"),
+        "no prompt after a failed start"
+    );
 }
 
 #[test]
@@ -223,7 +239,11 @@ fn non_json_herdr_output_fails_the_raw_json_check() {
     let dir = temp_dir("not-json");
     let herdr = stub_herdr(&dir);
     let zoetrope = stub_zoetrope(&dir);
-    fs::write(dir.join("pane-get-w-claude.json"), "Herdr: wrapped text, not JSON").unwrap();
+    fs::write(
+        dir.join("pane-get-w-claude.json"),
+        "Herdr: wrapped text, not JSON",
+    )
+    .unwrap();
 
     let output = run_check(&herdr, &zoetrope, &[]);
     let out = text(&output);

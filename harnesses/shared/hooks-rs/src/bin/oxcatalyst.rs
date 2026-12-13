@@ -1,9 +1,9 @@
 #[path = "../crew.rs"]
 mod crew;
-#[path = "../herdr_crew.rs"]
-mod herdr_crew;
 #[path = "../herdr.rs"]
 mod herdr;
+#[path = "../herdr_crew.rs"]
+mod herdr_crew;
 #[path = "../installer.rs"]
 mod installer;
 

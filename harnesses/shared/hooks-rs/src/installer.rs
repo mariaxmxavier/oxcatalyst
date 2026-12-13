@@ -190,7 +190,11 @@ fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
             .pointer("/active/id")
             .and_then(serde_json::Value::as_str);
         if let Some(id) = active {
-            let bash = oxide_home.join("releases").join(id).join("bin").join("bash.exe");
+            let bash = oxide_home
+                .join("releases")
+                .join(id)
+                .join("bin")
+                .join("bash.exe");
             let claude = user_environment("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_default();
             if claude.is_empty() {
                 drift.push(format!(
@@ -203,7 +207,9 @@ fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
                     bash.display()
                 ));
             }
-            drift.extend(codex_shell_drift(&oxide_home.join("bin").join("oxide-shell.exe")));
+            drift.extend(codex_shell_drift(
+                &oxide_home.join("bin").join("oxide-shell.exe"),
+            ));
         } else {
             drift.push(format!(
                 "missing  {} active release (run install)",
@@ -273,8 +279,14 @@ fn codex_shell_drift(shell: &Path) -> Vec<String> {
         .map(|check| {
             format!(
                 "drift    oxide codex {}: {}",
-                check.get("id").and_then(serde_json::Value::as_str).unwrap_or("?"),
-                check.get("detail").and_then(serde_json::Value::as_str).unwrap_or("")
+                check
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("?"),
+                check
+                    .get("detail")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
             )
         })
         .collect();
@@ -285,7 +297,10 @@ fn codex_shell_drift(shell: &Path) -> Vec<String> {
         } else {
             vec![format!(
                 "mismatch oxide doctor codex failed ({}; run install to refresh oxide-shell)",
-                output.status.code().map_or_else(|| "no exit code".into(), |c| format!("exit {c}"))
+                output
+                    .status
+                    .code()
+                    .map_or_else(|| "no exit code".into(), |c| format!("exit {c}"))
             )]
         };
     }
@@ -325,7 +340,11 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
             .join("herdr")
             .join("zoetrope-plugin"),
     )?;
-    output.extend(build_zoetrope_plugin(&plugin, flags.verbose, flags.dry_run)?);
+    output.extend(build_zoetrope_plugin(
+        &plugin,
+        flags.verbose,
+        flags.dry_run,
+    )?);
     if flags.dry_run {
         // A real run compiles and runs oxide through cargo; dry-run only reports it.
         output.push(format!(
@@ -338,10 +357,17 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
     // Oxide's Claude PreToolUse hook (the RTK entry) is written by the Oxide steps, so Herdr's
     // integration check, which expects exactly one RTK hook per agent, runs after them.
     configure_oxide(layout, flags.dry_run, &mut output)?;
-    output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), flags.dry_run)?);
+    output.extend(herdr::install(
+        &herdr::bin(),
+        &herdr_paths(layout),
+        flags.dry_run,
+    )?);
     output.extend(herdr::link_plugin(&herdr::bin(), &plugin, flags.dry_run)?);
     if !flags.dry_run {
-        output.extend(restart_note(&environment_before, &user_environment_snapshot()));
+        output.extend(restart_note(
+            &environment_before,
+            &user_environment_snapshot(),
+        ));
     }
     Ok(output)
 }
@@ -407,18 +433,16 @@ fn stage_upstream(
     let mut new_lock = read_skill_lock(&temp.join("skills-lock.json"))?;
     let mut sources: BTreeMap<String, PathBuf> = new_lock
         .keys()
-        .map(|name| {
-            (
-                name.clone(),
-                temp.join(".agents").join("skills").join(name),
-            )
-        })
+        .map(|name| (name.clone(), temp.join(".agents").join("skills").join(name)))
         .collect();
     for skill in pinned_skills(old_value)? {
         if new_lock.contains_key(&skill.name) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("pinned skill '{}' collides with an upstream skill", skill.name),
+                format!(
+                    "pinned skill '{}' collides with an upstream skill",
+                    skill.name
+                ),
             ));
         }
         let dir = temp.join("pinned").join(&skill.name);
@@ -1136,7 +1160,11 @@ fn configure_oxide(layout: &Layout, dry_run: bool, output: &mut Vec<String>) -> 
 
 /// Repairs the Codex wiring (PATH shim, PATH order, MCP registration) with `oxide-shell doctor
 /// codex --fix`. Stock Codex is left untouched: no fork and no `shell_path` write.
-fn invoke_oxide_doctor(oxide_home: &Path, dry_run: bool, output: &mut Vec<String>) -> io::Result<()> {
+fn invoke_oxide_doctor(
+    oxide_home: &Path,
+    dry_run: bool,
+    output: &mut Vec<String>,
+) -> io::Result<()> {
     let shell = oxide_home.join("bin").join("oxide-shell.exe");
     if !shell.is_file() {
         output.push("oxide  oxide-shell missing; Codex shell wiring skipped".into());
@@ -1154,7 +1182,9 @@ fn invoke_oxide_doctor(oxide_home: &Path, dry_run: bool, output: &mut Vec<String
     ];
     // Exit 1 means drift remains after the repair; report it and keep installing.
     if let Err(error) = run_command(shell.to_string_lossy().as_ref(), &args, oxide_home, true) {
-        output.push(format!("oxide  doctor left drift: {error} (see oxide-shell doctor codex)"));
+        output.push(format!(
+            "oxide  doctor left drift: {error} (see oxide-shell doctor codex)"
+        ));
     }
     Ok(())
 }
@@ -1494,7 +1524,12 @@ mod tests {
     #[test]
     fn sync_dry_run_reports_links_without_mutating_destinations() {
         let root = temp_root();
-        let skill_dir = root.join("repo").join("harnesses").join("shared").join("skills").join("tool");
+        let skill_dir = root
+            .join("repo")
+            .join("harnesses")
+            .join("shared")
+            .join("skills")
+            .join("tool");
         fs::create_dir_all(&skill_dir).unwrap();
         fs::write(
             skill_dir.join("SKILL.md"),
@@ -1513,7 +1548,12 @@ mod tests {
     #[test]
     fn sync_skips_unmanaged_destinations_and_force_dry_run_keeps_them() {
         let root = temp_root();
-        let skill_dir = root.join("repo").join("harnesses").join("shared").join("skills").join("tool");
+        let skill_dir = root
+            .join("repo")
+            .join("harnesses")
+            .join("shared")
+            .join("skills")
+            .join("tool");
         fs::create_dir_all(&skill_dir).unwrap();
         fs::write(
             skill_dir.join("SKILL.md"),
@@ -1529,14 +1569,10 @@ mod tests {
         assert!(output.iter().any(|line| line.contains("skip ")));
         assert!(unmanaged.join("keep.txt").exists());
         let forced = sync(&layout, true, true).unwrap();
-        assert!(
-            forced
-                .iter()
-                .any(|line| {
-                    line.starts_with("remove ")
-                        && line.contains(&format!(".claude{}skills", std::path::MAIN_SEPARATOR))
-                })
-        );
+        assert!(forced.iter().any(|line| {
+            line.starts_with("remove ")
+                && line.contains(&format!(".claude{}skills", std::path::MAIN_SEPARATOR))
+        }));
         assert!(
             forced
                 .iter()
@@ -1549,7 +1585,12 @@ mod tests {
     #[test]
     fn uninstall_removes_directory_links_without_touching_repository_targets() {
         let root = temp_root();
-        let skill_dir = root.join("repo").join("harnesses").join("shared").join("skills").join("tool");
+        let skill_dir = root
+            .join("repo")
+            .join("harnesses")
+            .join("shared")
+            .join("skills")
+            .join("tool");
         fs::create_dir_all(&skill_dir).unwrap();
         fs::write(
             skill_dir.join("SKILL.md"),
@@ -1668,7 +1709,10 @@ mod tests {
         assert_eq!(output.len(), 1, "{output:?}");
         assert!(output[0].contains("cargo build --release"), "{output:?}");
         assert!(output[0].contains("zoetrope-plugin"), "{output:?}");
-        assert!(!plugin.exists(), "dry run must not create the plugin folder");
+        assert!(
+            !plugin.exists(),
+            "dry run must not create the plugin folder"
+        );
     }
 
     const HERDR_COMMIT: &str = "2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";

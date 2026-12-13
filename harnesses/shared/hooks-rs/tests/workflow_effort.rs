@@ -64,7 +64,12 @@ fn every_profile_the_skill_offers_is_accepted_by_the_crew_cli() {
             text.contains(&format!("`{profile}`")),
             "skill must document profile {profile}"
         );
-        let config = temp_crew(profile, &format!("profile = \"{profile}\"\n\n[[roles]]\nname = \"dev\"\nkind = \"developer\"\n"));
+        let config = temp_crew(
+            profile,
+            &format!(
+                "profile = \"{profile}\"\n\n[[roles]]\nname = \"dev\"\nkind = \"developer\"\n"
+            ),
+        );
         let output = crew_flags(&config, "dev", "claude");
         stdout_line(&output);
     }

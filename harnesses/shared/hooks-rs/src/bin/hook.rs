@@ -14,14 +14,14 @@ mod compact_snapshot;
 mod desktop_notification;
 #[path = "../harness_session_start.rs"]
 mod harness_session_start;
+#[path = "../okf_docs.rs"]
+mod okf_docs;
 #[path = "../oxide_claude.rs"]
 mod oxide_claude;
 #[path = "../oxide_codex.rs"]
 mod oxide_codex;
 #[path = "../oxide_doctor.rs"]
 mod oxide_doctor;
-#[path = "../okf_docs.rs"]
-mod okf_docs;
 #[path = "../python_docstrings.rs"]
 mod python_docstrings;
 #[path = "../python_format.rs"]

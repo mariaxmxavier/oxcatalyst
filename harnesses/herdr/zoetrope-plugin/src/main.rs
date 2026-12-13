@@ -23,9 +23,7 @@ fn main() {
         Some("pane") if args.len() == 1 => pane(),
         Some("open") if args.len() <= 2 => open(args.get(1).map(String::as_str)),
         _ => {
-            eprintln!(
-                "usage: zoetrope-plugin pane | open [overlay|popup|split|tab|zoomed]"
-            );
+            eprintln!("usage: zoetrope-plugin pane | open [overlay|popup|split|tab|zoomed]");
             2
         }
     };
@@ -64,18 +62,17 @@ fn open(placement: Option<&str>) -> i32 {
 fn resolve_and_run() -> Result<(), String> {
     let id = focused_pane_id().ok_or("no focused pane in the Herdr plugin context")?;
     let pane = pane_get(&id)?;
-    let session = pane
-        .get("agent_session")
-        .filter(|s| s.is_object())
-        .ok_or(
-            "focused pane has no agent session; start Claude or Codex in it, \
+    let session = pane.get("agent_session").filter(|s| s.is_object()).ok_or(
+        "focused pane has no agent session; start Claude or Codex in it, \
              or run `herdr integration install`",
-        )?;
+    )?;
     let agent = text(session, "agent");
     if agent.is_empty() {
-        return Err("focused pane's agent session is not read yet; wait for the agent's \
+        return Err(
+            "focused pane's agent session is not read yet; wait for the agent's \
                     SessionStart hook or run `herdr integration install`"
-            .into());
+                .into(),
+        );
     }
     if agent != "claude" && agent != "codex" {
         return Err(format!("focused pane runs {agent}, not claude or codex"));

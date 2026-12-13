@@ -117,7 +117,11 @@ fn stderr(out: &Output) -> String {
 #[test]
 fn pane_runs_zoe_for_a_claude_session() {
     let f = Fixture::new("claude");
-    let herdr = f.herdr_stub(&pane_json("", "claude", &session("claude", "id", "sess-123")));
+    let herdr = f.herdr_stub(&pane_json(
+        "",
+        "claude",
+        &session("claude", "id", "sess-123"),
+    ));
     let zoe = f.zoe_stub();
     let out = f.run(&["pane"], FOCUSED, &herdr, &zoe);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
@@ -197,7 +201,10 @@ fn pane_for_claude_runs_without_codex_home() {
     let zoe = f.zoe_stub();
     let out = f.run(&["pane"], FOCUSED, &herdr, &zoe);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
-    assert!(f.log("zoe.log").starts_with("--provider claude --follow sess-7"));
+    assert!(
+        f.log("zoe.log")
+            .starts_with("--provider claude --follow sess-7")
+    );
 }
 
 #[test]
@@ -218,7 +225,11 @@ fn pane_running_another_agent_fails_with_a_message() {
     let zoe = f.zoe_stub();
     let out = f.run(&["pane"], FOCUSED, &herdr, &zoe);
     assert!(!out.status.success());
-    assert!(stderr(&out).contains("not claude or codex"), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("not claude or codex"),
+        "{}",
+        stderr(&out)
+    );
     assert!(f.log("zoe.log").is_empty());
 }
 
@@ -229,7 +240,11 @@ fn pane_without_an_agent_session_fails_with_a_message() {
     let zoe = f.zoe_stub();
     let out = f.run(&["pane"], FOCUSED, &herdr, &zoe);
     assert!(!out.status.success());
-    assert!(stderr(&out).contains("no agent session"), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("no agent session"),
+        "{}",
+        stderr(&out)
+    );
 }
 
 #[test]
@@ -260,7 +275,11 @@ fn missing_herdr_binary_is_reported() {
     let zoe = f.zoe_stub();
     let out = f.run(&["pane"], FOCUSED, &f.dir.join("missing-herdr.exe"), &zoe);
     assert!(!out.status.success());
-    assert!(stderr(&out).contains("cannot run Herdr"), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("cannot run Herdr"),
+        "{}",
+        stderr(&out)
+    );
 }
 
 #[test]
@@ -293,9 +312,17 @@ fn open_split_and_open_tab_pass_their_placement() {
     let f = Fixture::new("placement");
     let herdr = f.herdr_stub(&pane_json("", "claude", &session("claude", "id", "s")));
     let zoe = f.zoe_stub();
-    assert!(f.run(&["open", "split"], FOCUSED, &herdr, &zoe).status.success());
+    assert!(
+        f.run(&["open", "split"], FOCUSED, &herdr, &zoe)
+            .status
+            .success()
+    );
     assert!(f.log("herdr-calls.log").contains("--placement split"));
-    assert!(f.run(&["open", "tab"], FOCUSED, &herdr, &zoe).status.success());
+    assert!(
+        f.run(&["open", "tab"], FOCUSED, &herdr, &zoe)
+            .status
+            .success()
+    );
     assert!(f.log("herdr-calls.log").contains("--placement tab"));
 }
 

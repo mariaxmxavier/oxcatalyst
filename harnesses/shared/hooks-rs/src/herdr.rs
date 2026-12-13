@@ -82,7 +82,10 @@ pub struct Paths {
 
 /// Resolves the Herdr binary from `HERDR_BIN_PATH`, falling back to `herdr` on PATH.
 pub fn bin_from_env(value: Option<&str>) -> String {
-    value.filter(|v| !v.is_empty()).unwrap_or("herdr").to_owned()
+    value
+        .filter(|v| !v.is_empty())
+        .unwrap_or("herdr")
+        .to_owned()
 }
 
 /// The Herdr binary for this process.
@@ -202,10 +205,7 @@ pub fn drift(bin: &str, paths: &Paths) -> Vec<String> {
 }
 
 fn run(bin: &str, args: &[&str]) -> io::Result<Output> {
-    Command::new(bin)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
+    Command::new(bin).args(args).stdin(Stdio::null()).output()
 }
 
 fn exit_code(output: &Output) -> String {
@@ -327,7 +327,12 @@ fn commands(doc: &Value, event: Option<&str>) -> Vec<(Option<String>, String)> {
                 .and_then(Value::as_str)
                 .filter(|m| !m.is_empty())
                 .map(str::to_owned);
-            for hook in entry.get("hooks").and_then(Value::as_array).into_iter().flatten() {
+            for hook in entry
+                .get("hooks")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
                 if let Some(command) = hook.get("command").and_then(Value::as_str) {
                     found.push((matcher.clone(), command.to_owned()));
                 }

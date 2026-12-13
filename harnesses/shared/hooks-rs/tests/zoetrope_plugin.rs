@@ -48,7 +48,11 @@ fn plugin_folder(dir: &Path) -> PathBuf {
     let plugin = dir.join("zoetrope-plugin");
     let release = plugin.join("target").join("release");
     fs::create_dir_all(&release).unwrap();
-    fs::write(plugin.join("herdr-plugin.toml"), "id = \"oxcatalyst.zoetrope\"\n").unwrap();
+    fs::write(
+        plugin.join("herdr-plugin.toml"),
+        "id = \"oxcatalyst.zoetrope\"\n",
+    )
+    .unwrap();
     fs::write(release.join("zoetrope-plugin.exe"), b"stub").unwrap();
     plugin
 }
@@ -59,11 +63,15 @@ fn link_plugin_runs_herdr_plugin_link_on_the_plugin_folder() {
     let bin = stub_herdr(&dir);
     let plugin = plugin_folder(&dir);
 
-    let lines = herdr::link_plugin(&bin.to_string_lossy(), &plugin, false).expect("link should succeed");
+    let lines =
+        herdr::link_plugin(&bin.to_string_lossy(), &plugin, false).expect("link should succeed");
 
     let log = calls(&dir);
     assert!(log.contains("plugin link"), "{log}");
-    assert!(log.contains(&plugin.to_string_lossy().into_owned()), "{log}");
+    assert!(
+        log.contains(&plugin.to_string_lossy().into_owned()),
+        "{log}"
+    );
     assert!(lines.iter().any(|l| l.contains("zoetrope")), "{lines:?}");
     let _ = fs::remove_dir_all(dir);
 }
@@ -99,7 +107,11 @@ fn link_plugin_fails_when_herdr_rejects_the_link() {
 fn oxcatalyst_install_dry_run(home: &Path, herdr: &Path) -> String {
     let oxide_repo = home.join("oxide");
     fs::create_dir_all(&oxide_repo).unwrap();
-    fs::write(oxide_repo.join("Cargo.toml"), "[package]\nname = \"oxide\"\n").unwrap();
+    fs::write(
+        oxide_repo.join("Cargo.toml"),
+        "[package]\nname = \"oxide\"\n",
+    )
+    .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_oxcatalyst"))
         .args(["install", "--dry-run"])
         .env("OXCATALYST_ROOT", repo_root())

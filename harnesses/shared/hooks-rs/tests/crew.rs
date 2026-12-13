@@ -95,10 +95,7 @@ fn default_profile_gives_reviewers_and_researchers_the_light_tier() {
 
 #[test]
 fn balanced_profile_uses_herdr_crew_tiers_and_efforts() {
-    let config = write_crew(
-        "balanced",
-        &format!("profile = \"balanced\"\n{ROLES}"),
-    );
+    let config = write_crew("balanced", &format!("profile = \"balanced\"\n{ROLES}"));
     assert_eq!(
         stdout_line(&crew_flags(&config, "dev", "claude")),
         "--model sonnet --effort high"
@@ -204,10 +201,7 @@ fn unknown_role_fails_with_a_clear_message() {
 
 #[test]
 fn unknown_duty_or_profile_fails() {
-    let bad_duty = write_crew(
-        "bad-duty",
-        "[[roles]]\nname = \"x\"\nkind = \"janitor\"\n",
-    );
+    let bad_duty = write_crew("bad-duty", "[[roles]]\nname = \"x\"\nkind = \"janitor\"\n");
     let output = crew_flags(&bad_duty, "x", "claude");
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("unknown duty 'janitor'"));

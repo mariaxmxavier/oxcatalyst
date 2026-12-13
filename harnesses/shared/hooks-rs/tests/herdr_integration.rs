@@ -89,14 +89,21 @@ const CURRENT: &str = "claude: current (11) (C:\\Users\\u\\.claude\\settings.jso
 fn bin_defaults_to_herdr_on_path_and_honours_herdr_bin_path() {
     assert_eq!(herdr::bin_from_env(None), "herdr");
     assert_eq!(herdr::bin_from_env(Some("")), "herdr");
-    assert_eq!(herdr::bin_from_env(Some("C:/herdr/herdr.exe")), "C:/herdr/herdr.exe");
+    assert_eq!(
+        herdr::bin_from_env(Some("C:/herdr/herdr.exe")),
+        "C:/herdr/herdr.exe"
+    );
 }
 
 #[test]
 fn install_runs_herdr_installer_for_claude_and_codex_then_verifies() {
     let dir = temp_dir("install-ok");
     let bin = stub_herdr(&dir, CURRENT);
-    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), &codex_hooks(1));
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_hooks(1),
+    );
 
     let lines = herdr::install(&bin, &paths, false).expect("install should succeed");
 
@@ -123,7 +130,11 @@ fn install_fails_when_herdr_reports_an_outdated_integration_version() {
     let dir = temp_dir("install-outdated");
     let status = "claude: outdated (v10 < v11) (C:\\x\\settings.json)\r\ncodex: current (10) (C:\\x\\hooks.json)\r\n";
     let bin = stub_herdr(&dir, status);
-    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), &codex_hooks(1));
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_hooks(1),
+    );
 
     let error = herdr::install(&bin, &paths, false).expect_err("outdated integration must fail");
     assert!(error.to_string().contains("claude"), "{error}");
@@ -134,7 +145,11 @@ fn install_fails_when_codex_hooks_have_no_herdr_session_entry() {
     let dir = temp_dir("install-missing-codex");
     let bin = stub_herdr(&dir, CURRENT);
     let codex_without_herdr = r#"{ "hooks": { "PreToolUse": [ { "hooks": [ { "type": "command", "command": "\"${OXIDE_RTK_PATH:-rtk}\" hook codex" } ] } ] } }"#;
-    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), codex_without_herdr);
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        codex_without_herdr,
+    );
 
     let error = herdr::install(&bin, &paths, false).expect_err("missing entry must fail install");
     let message = error.to_string();
@@ -146,7 +161,11 @@ fn install_fails_when_codex_hooks_have_no_herdr_session_entry() {
 fn install_fails_when_an_agent_has_two_rtk_hook_entries() {
     let dir = temp_dir("install-rtk-dup");
     let bin = stub_herdr(&dir, CURRENT);
-    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), &codex_hooks(2));
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_hooks(2),
+    );
 
     let error = herdr::install(&bin, &paths, false).expect_err("two RTK hooks must fail");
     let message = error.to_string();
@@ -161,8 +180,18 @@ fn install_dry_run_reports_planned_herdr_calls_without_running_herdr() {
     let paths = paths(&dir, "not json", "not json");
 
     let lines = herdr::install(&bin, &paths, true).expect("dry run never checks files");
-    assert!(lines.iter().any(|l| l.contains("integration install claude")), "{lines:?}");
-    assert!(lines.iter().any(|l| l.contains("integration install codex")), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("integration install claude")),
+        "{lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("integration install codex")),
+        "{lines:?}"
+    );
     assert!(calls(&dir).is_empty(), "dry run must not invoke herdr");
 }
 
@@ -170,16 +199,29 @@ fn install_dry_run_reports_planned_herdr_calls_without_running_herdr() {
 fn drift_is_empty_when_herdr_and_declared_entries_agree() {
     let dir = temp_dir("drift-ok");
     let bin = stub_herdr(&dir, CURRENT);
-    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), &codex_hooks(1));
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_hooks(1),
+    );
     assert!(herdr::drift(&bin, &paths).is_empty());
 }
 
 #[test]
 fn drift_reports_a_herdr_binary_that_cannot_run() {
     let dir = temp_dir("drift-no-bin");
-    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), &codex_hooks(1));
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_hooks(1),
+    );
     let drift = herdr::drift(&dir.join("no-such-herdr.exe").to_string_lossy(), &paths);
-    assert!(drift.iter().any(|l| l.starts_with("missing") && l.contains("herdr")), "{drift:?}");
+    assert!(
+        drift
+            .iter()
+            .any(|l| l.starts_with("missing") && l.contains("herdr")),
+        "{drift:?}"
+    );
 }
 
 #[test]
@@ -194,7 +236,10 @@ fn rtk_count_ignores_hooks_that_only_mention_rtk_in_a_path() {
   "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "\"${OXIDE_RTK_PATH:-rtk}\" hook codex" } ] } ]
 } }"#;
     let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), codex);
-    assert!(herdr::drift(&bin, &paths).is_empty(), "a path containing rtk is not an RTK hook");
+    assert!(
+        herdr::drift(&bin, &paths).is_empty(),
+        "a path containing rtk is not an RTK hook"
+    );
 }
 
 #[test]
@@ -206,7 +251,10 @@ fn rtk_count_ignores_non_rtk_executables_that_mention_rtk_in_a_directory() {
         "\"command\": \"~/.oxide/bin/oxide-shell.exe hook claude-pre-tool-use\" },\n        { \"type\": \"command\", \"command\": \"C:/rtk-audit/log.exe --quiet\" }",
     );
     let paths = paths(&dir, &claude, &codex_hooks(1));
-    assert!(herdr::drift(&bin, &paths).is_empty(), "C:/rtk-audit/log.exe is not an RTK hook");
+    assert!(
+        herdr::drift(&bin, &paths).is_empty(),
+        "C:/rtk-audit/log.exe is not an RTK hook"
+    );
 }
 
 #[test]
@@ -218,7 +266,10 @@ fn rtk_count_recognises_rtk_executables_with_spaces_in_their_path() {
   "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "\"C:/Program Files/rtk/rtk.exe\" hook codex" } ] } ]
 } }"#;
     let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), codex);
-    assert!(herdr::drift(&bin, &paths).is_empty(), "a quoted rtk.exe path is one RTK hook");
+    assert!(
+        herdr::drift(&bin, &paths).is_empty(),
+        "a quoted rtk.exe path is one RTK hook"
+    );
 }
 
 #[test]
