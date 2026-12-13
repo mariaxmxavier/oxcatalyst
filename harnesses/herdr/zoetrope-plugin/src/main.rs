@@ -12,7 +12,6 @@
 use serde_json::Value;
 use std::env;
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
 use std::process::{Command, Stdio, exit};
 
 const DEFAULT_PLUGIN_ID: &str = "oxcatalyst.zoetrope";
@@ -119,20 +118,19 @@ fn open_or_close(placement: &str) -> Result<(), String> {
 }
 
 fn run_zoe(agent: &str, session: &str) -> Result<(), String> {
+    if agent == "codex" && env::var_os("CODEX_HOME").is_none() {
+        return Err(
+            "CODEX_HOME is not set for this Codex pane; run `oxide-shell doctor codex --fix` \
+             and restart the terminal"
+                .into(),
+        );
+    }
     let zoe = env::var("ZOE_BIN")
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "zoe".to_string());
     let mut command = Command::new(&zoe);
     command.args(["--provider", agent, "--follow", session]);
-    if let Some(profile) = env::var_os("USERPROFILE") {
-        if env::var_os("HOME").is_none() {
-            command.env("HOME", &profile);
-        }
-        if agent == "codex" && env::var_os("CODEX_HOME").is_none() {
-            command.env("CODEX_HOME", PathBuf::from(&profile).join(".codex"));
-        }
-    }
     match command.status() {
         Ok(status) if status.success() => Ok(()),
         Ok(status) => Err(format!(

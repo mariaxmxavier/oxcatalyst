@@ -68,7 +68,20 @@ impl Fixture {
     }
 
     fn run(&self, args: &[&str], context: &str, herdr: &Path, zoe: &Path) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_zoetrope-plugin"))
+        self.run_env(args, context, herdr, zoe, &[])
+    }
+
+    /// Runs the plugin with `extra` set on top of a clean `CODEX_HOME`/`HOME`.
+    fn run_env(
+        &self,
+        args: &[&str],
+        context: &str,
+        herdr: &Path,
+        zoe: &Path,
+        extra: &[(&str, &str)],
+    ) -> Output {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_zoetrope-plugin"));
+        command
             .args(args)
             .env("HERDR_PLUGIN_CONTEXT_JSON", context)
             .env("HERDR_PLUGIN_ID", "oxcatalyst.zoetrope")
@@ -77,9 +90,11 @@ impl Fixture {
             .env("USERPROFILE", self.dir.join("home"))
             .env_remove("CODEX_HOME")
             .env_remove("HOME")
-            .stdin(Stdio::null())
-            .output()
-            .unwrap()
+            .stdin(Stdio::null());
+        for (key, value) in extra {
+            command.env(key, value);
+        }
+        command.output().unwrap()
     }
 }
 
@@ -115,22 +130,74 @@ fn pane_runs_zoe_for_a_claude_session() {
 }
 
 #[test]
-fn pane_runs_zoe_for_a_codex_session_with_codex_home_from_the_profile() {
+fn pane_runs_zoe_for_a_codex_session_with_the_users_codex_home() {
     let f = Fixture::new("codex");
     let herdr = f.herdr_stub(&pane_json("", "codex", &session("codex", "id", "thread-9")));
     let zoe = f.zoe_stub();
-    let out = f.run(&["pane"], FOCUSED, &herdr, &zoe);
+    let codex_home = f.dir.join("custom-codex");
+    let codex_home = codex_home.display().to_string();
+    let out = f.run_env(
+        &["pane"],
+        FOCUSED,
+        &herdr,
+        &zoe,
+        &[("CODEX_HOME", codex_home.as_str())],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let zoe_log = f.log("zoe.log");
     assert!(
         zoe_log.starts_with("--provider codex --follow thread-9"),
         "zoe log: {zoe_log}"
     );
-    let codex_home = f.dir.join("home").join(".codex");
     assert!(
-        zoe_log.contains(&format!("CODEX_HOME={}", codex_home.display())),
+        zoe_log.contains(&format!("CODEX_HOME={codex_home}")),
         "zoe log: {zoe_log}"
     );
+}
+
+#[test]
+fn pane_does_not_inject_codex_home_or_home_for_codex() {
+    let f = Fixture::new("codex-no-inject");
+    let herdr = f.herdr_stub(&pane_json("", "codex", &session("codex", "id", "thread-9")));
+    let zoe = f.zoe_stub();
+    let codex_home = f.dir.join("custom-codex").display().to_string();
+    let out = f.run_env(
+        &["pane"],
+        FOCUSED,
+        &herdr,
+        &zoe,
+        &[("CODEX_HOME", codex_home.as_str())],
+    );
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let profile = f.dir.join("home").display().to_string();
+    let zoe_log = f.log("zoe.log");
+    assert!(!zoe_log.contains(&profile), "zoe log: {zoe_log}");
+}
+
+#[test]
+fn pane_for_codex_without_codex_home_points_to_oxide_doctor() {
+    let f = Fixture::new("codex-unset");
+    let herdr = f.herdr_stub(&pane_json("", "codex", &session("codex", "id", "thread-9")));
+    let zoe = f.zoe_stub();
+    let out = f.run(&["pane"], FOCUSED, &herdr, &zoe);
+    assert!(!out.status.success());
+    let message = stderr(&out);
+    assert!(message.contains("CODEX_HOME is not set"), "{message}");
+    assert!(
+        message.contains("oxide-shell doctor codex --fix"),
+        "{message}"
+    );
+    assert!(f.log("zoe.log").is_empty());
+}
+
+#[test]
+fn pane_for_claude_runs_without_codex_home() {
+    let f = Fixture::new("claude-no-codex-home");
+    let herdr = f.herdr_stub(&pane_json("", "claude", &session("claude", "id", "sess-7")));
+    let zoe = f.zoe_stub();
+    let out = f.run(&["pane"], FOCUSED, &herdr, &zoe);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(f.log("zoe.log").starts_with("--provider claude --follow sess-7"));
 }
 
 #[test]

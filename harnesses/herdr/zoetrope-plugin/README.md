@@ -31,14 +31,14 @@ The manifest's commands run `target/release/zoetrope-plugin.exe` relative to the
 
 On failure the pane entry prints a message and waits for Enter before closing, so the message stays on screen.
 
-Messages cover: no focused pane, no agent session, session not read yet, a pane running another agent, a non-`id` session kind, Herdr errors (the `error.message` from Herdr or a non-zero exit), a missing `zoe`, and a failing `zoe`.
+Messages cover: no focused pane, no agent session, session not read yet, a pane running another agent, a non-`id` session kind, a Codex pane with `CODEX_HOME` unset, Herdr errors (the `error.message` from Herdr or a non-zero exit), a missing `zoe`, and a failing `zoe`.
 
 ## Environment
 
 - `HERDR_BIN_PATH`: Herdr executable, default `herdr`.
 - `ZOE_BIN`: Zoetrope executable, default `zoe` on PATH.
 - `HERDR_PLUGIN_ID`: plugin id used by `open`, default `oxcatalyst.zoetrope`.
-- For Codex panes, `CODEX_HOME` defaults to `%USERPROFILE%\.codex` when unset, and `HOME` defaults to `%USERPROFILE%` when unset, so `zoe` can find sessions on Windows. This is an accepted deviation from the spec, which puts the `CODEX_HOME` fix in Oxide: Oxide's T2 change only adds a doctor check, and nothing yet sets `CODEX_HOME` for the user. Remove this fallback once Oxide provisions it.
+- The plugin does not set `CODEX_HOME` or `HOME`. Oxide owns them: `oxide install` sets `CODEX_HOME` to `%USERPROFILE%\.codex` when it is unset, and `oxide-shell doctor codex --fix` does the same. If `CODEX_HOME` is unset for a Codex pane, the pane shows `CODEX_HOME is not set for this Codex pane; run oxide-shell doctor codex --fix and restart the terminal` and `zoe` is not started.
 
 ## Tests
 
