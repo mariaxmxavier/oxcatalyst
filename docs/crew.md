@@ -49,6 +49,10 @@ reasoning_effort = "high"
 | standard | `sonnet` | `gpt-6.2-sol` |
 | light | `haiku` | `gpt-6-luna` |
 
+## Changing the effort
+
+The `workflow-effort` skill (`harnesses/shared/skills/oxcatalyst/workflow-effort`) changes the Profile or one Role's model and effort in `.herdr/crew.toml` on request, then checks the result with `oxcatalyst crew flags`.
+
 ## Output
 
 - Claude: `--model <model> --effort <effort>`, plus `--fallback-model <model>` when set.
