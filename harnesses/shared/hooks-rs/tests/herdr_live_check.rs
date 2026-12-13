@@ -145,6 +145,19 @@ fn calls(dir: &Path) -> String {
     fs::read_to_string(dir.join("calls.log")).unwrap_or_default()
 }
 
+/// Polls the plugin stub's log until it contains `needle` (its complete context line), or until
+/// the deadline passes. Returns whatever was read last, so a failing assertion still shows it.
+fn wait_for_plugin_context(path: &Path, needle: &str) -> String {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        let text = fs::read_to_string(path).unwrap_or_default();
+        if text.contains(needle) || std::time::Instant::now() >= deadline {
+            return text;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 #[test]
 fn script_requires_powershell_7_and_is_launched_with_pwsh() {
     let source = fs::read_to_string(script()).unwrap();
@@ -198,15 +211,9 @@ fn happy_path_starts_both_workers_checks_output_and_opens_zoe_for_the_focused_wo
     assert!(log.contains("pane get w-claude"), "{log}");
     assert!(log.contains("pane get w-codex"), "{log}");
 
-    // The plugin pane is launched detached, so wait briefly for its stub to write the log.
-    let log_path = dir.join("plugin.log");
-    for _ in 0..50 {
-        if log_path.exists() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    let plugin = fs::read_to_string(log_path).unwrap();
+    // The plugin pane is launched detached. Its stub writes the arguments line and then the
+    // context line, so wait until the context line is present, not just until the file exists.
+    let plugin = wait_for_plugin_context(&dir.join("plugin.log"), r#""focused_pane_id":"w-claude""#);
     assert!(
         plugin.contains("pane"),
         "zoetrope must run its pane entry: {plugin}"
