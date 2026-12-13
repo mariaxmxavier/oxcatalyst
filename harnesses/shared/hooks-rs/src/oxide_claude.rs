@@ -6,7 +6,7 @@
 //! binary, timeout or a missing line all fail open: the hook result is returned unchanged.
 
 use crate::oxide_doctor;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::path::Path;
 
 /// Doctor arguments for the Claude SessionStart check.
@@ -25,7 +25,5 @@ pub fn augment(result: Option<Value>, home: &Path) -> Option<Value> {
     let Some(line) = run_doctor(home) else {
         return result;
     };
-    let mut value = result.unwrap_or_else(|| json!({}));
-    value["message"] = json!(line);
-    Some(value)
+    Some(oxide_doctor::with_message(result, &line))
 }

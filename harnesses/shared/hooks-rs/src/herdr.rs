@@ -15,27 +15,59 @@ const CLAUDE_SESSION_MATCHER: &str = "^(startup|resume|clear|compact|fork)$";
 /// Herdr writes `herdr-agent-state.sh` and `.ps1`; the stem identifies a Herdr-tagged command.
 const SCRIPT: &str = "herdr-agent-state";
 
-/// Command text that marks an RTK hook: RTK's own hook, or Oxide's Claude PreToolUse hook that
-/// runs `rtk rewrite`.
-const RTK_MARKERS: &[&str] = &["rtk", "claude-pre-tool-use"];
+/// Oxide's Codex PreToolUse hook runs the pinned RTK executable named by this variable.
+const RTK_PATH_VARIABLE: &str = "OXIDE_RTK_PATH";
 
-struct Expected {
-    target: &'static str,
+/// Subcommand of Oxide's Claude PreToolUse hook, which runs `rtk rewrite`.
+const OXIDE_CLAUDE_HOOK: &str = "hook claude-pre-tool-use";
+
+/// Path of the Zoetrope plugin's release binary, relative to the plugin folder.
+const ZOETROPE_BINARY: &str = "target/release/zoetrope-plugin.exe";
+
+/// The agents whose Herdr integration Oxcatalyst declares and verifies.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Agent {
+    Claude,
+    Codex,
+}
+
+impl Agent {
+    /// The name Herdr uses for the agent in `integration install` and `integration status`.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+        }
+    }
+
+    /// The config file Herdr writes this agent's Herdr entries into.
+    fn config(self, paths: &Paths) -> &Path {
+        match self {
+            Self::Claude => &paths.claude_settings,
+            Self::Codex => &paths.codex_hooks,
+        }
+    }
+}
+
+/// A hook entry Oxcatalyst declares for one agent: the Herdr event and matcher it must hold, and
+/// the integration version Herdr must report as current.
+struct DeclaredEntry {
+    agent: Agent,
     event: &'static str,
     matcher: Option<&'static str>,
     version: u32,
 }
 
 /// The Herdr entries Oxcatalyst declares for each agent.
-const EXPECTED: [Expected; 2] = [
-    Expected {
-        target: "claude",
+const DECLARED: [DeclaredEntry; 2] = [
+    DeclaredEntry {
+        agent: Agent::Claude,
         event: "SessionStart",
         matcher: Some(CLAUDE_SESSION_MATCHER),
         version: 11,
     },
-    Expected {
-        target: "codex",
+    DeclaredEntry {
+        agent: Agent::Codex,
         event: "SessionStart",
         matcher: None,
         version: 10,
@@ -62,22 +94,21 @@ pub fn bin() -> String {
 /// A dry run only lists the planned calls.
 pub fn install(bin: &str, paths: &Paths, dry_run: bool) -> io::Result<Vec<String>> {
     if dry_run {
-        return Ok(EXPECTED
+        return Ok(DECLARED
             .iter()
-            .map(|e| format!("herdr    integration install {}", e.target))
+            .map(|entry| format!("herdr    integration install {}", entry.agent.name()))
             .collect());
     }
-    for expected in &EXPECTED {
-        let output = run(bin, &["integration", "install", expected.target]).map_err(|error| {
+    for entry in &DECLARED {
+        let name = entry.agent.name();
+        let output = run(bin, &["integration", "install", name]).map_err(|error| {
             io::Error::other(format!(
-                "herdr integration install {} did not run ({bin}): {error}",
-                expected.target
+                "herdr integration install {name} did not run ({bin}): {error}"
             ))
         })?;
         if !output.status.success() {
             return Err(io::Error::other(format!(
-                "herdr integration install {} failed ({})",
-                expected.target,
+                "herdr integration install {name} failed ({})",
                 exit_code(&output)
             )));
         }
@@ -89,14 +120,21 @@ pub fn install(bin: &str, paths: &Paths, dry_run: bool) -> io::Result<Vec<String
             problems.join("\n  ")
         )));
     }
-    Ok(EXPECTED
+    Ok(DECLARED
         .iter()
-        .map(|e| format!("herdr    {} integration verified (v{})", e.target, e.version))
+        .map(|entry| {
+            format!(
+                "herdr    {} integration verified (v{})",
+                entry.agent.name(),
+                entry.version
+            )
+        })
         .collect())
 }
 
 /// Registers the Zoetrope plugin folder with Herdr through `herdr plugin link`. The folder must
-/// hold `herdr-plugin.toml`. A dry run only lists the planned call.
+/// hold `herdr-plugin.toml` and a release build of `zoetrope-plugin.exe`, because the manifest
+/// runs that binary. A dry run only lists the planned call.
 pub fn link_plugin(bin: &str, plugin_dir: &Path, dry_run: bool) -> io::Result<Vec<String>> {
     let folder = plugin_dir.display().to_string();
     if dry_run {
@@ -106,6 +144,16 @@ pub fn link_plugin(bin: &str, plugin_dir: &Path, dry_run: bool) -> io::Result<Ve
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
             format!("Zoetrope plugin manifest herdr-plugin.toml not found in {folder}"),
+        ));
+    }
+    let binary = plugin_dir.join(ZOETROPE_BINARY);
+    if !binary.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "Zoetrope release build missing: {} (build the plugin in release mode before linking)",
+                binary.display()
+            ),
         ));
     }
     let output = run(bin, &["plugin", "link", &folder]).map_err(|error| {
@@ -144,15 +192,11 @@ pub fn drift(bin: &str, paths: &Paths) -> Vec<String> {
             None
         }
     };
-    for expected in &EXPECTED {
+    for entry in &DECLARED {
         if let Some(text) = &status {
-            problems.extend(check_status(text, expected));
+            problems.extend(check_status(text, entry));
         }
-        let path = match expected.target {
-            "claude" => &paths.claude_settings,
-            _ => &paths.codex_hooks,
-        };
-        problems.extend(check_config(path, expected));
+        problems.extend(check_config(entry.agent.config(paths), entry));
     }
     problems
 }
@@ -171,29 +215,29 @@ fn exit_code(output: &Output) -> String {
         .map_or_else(|| "no exit code".into(), |code| format!("exit {code}"))
 }
 
-fn check_status(text: &str, expected: &Expected) -> Vec<String> {
-    let prefix = format!("{}: ", expected.target);
+fn check_status(text: &str, entry: &DeclaredEntry) -> Vec<String> {
+    let name = entry.agent.name();
+    let prefix = format!("{name}: ");
     let Some(state) = text
         .lines()
         .find_map(|line| line.trim().strip_prefix(&prefix))
     else {
         return vec![format!(
-            "missing  herdr {} integration not listed by herdr integration status (run install)",
-            expected.target
+            "missing  herdr {name} integration not listed by herdr integration status (run install)"
         )];
     };
-    let want = format!("current ({})", expected.version);
+    let want = format!("current ({})", entry.version);
     if state.starts_with(&want) {
         Vec::new()
     } else {
         vec![format!(
-            "mismatch herdr {} integration is '{state}' (expected current v{})",
-            expected.target, expected.version
+            "mismatch herdr {name} integration is '{state}' (expected current v{})",
+            entry.version
         )]
     }
 }
 
-fn check_config(path: &Path, expected: &Expected) -> Vec<String> {
+fn check_config(path: &Path, entry: &DeclaredEntry) -> Vec<String> {
     let name = path.display();
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
@@ -203,7 +247,7 @@ fn check_config(path: &Path, expected: &Expected) -> Vec<String> {
         Ok(doc) => doc,
         Err(error) => return vec![format!("mismatch {name} is not valid JSON: {error}")],
     };
-    let mut problems = check_session_entry(&doc, &name.to_string(), expected);
+    let mut problems = check_session_entry(&doc, &name.to_string(), entry);
     let rtk = commands(&doc, None)
         .iter()
         .filter(|(_, command)| is_rtk(command))
@@ -216,33 +260,55 @@ fn check_config(path: &Path, expected: &Expected) -> Vec<String> {
     problems
 }
 
-fn check_session_entry(doc: &Value, name: &str, expected: &Expected) -> Vec<String> {
-    let herdr: Vec<(Option<String>, String)> = commands(doc, Some(expected.event))
+fn check_session_entry(doc: &Value, name: &str, entry: &DeclaredEntry) -> Vec<String> {
+    let agent = entry.agent.name();
+    let herdr: Vec<(Option<String>, String)> = commands(doc, Some(entry.event))
         .into_iter()
         .filter(|(_, command)| command.contains(SCRIPT))
         .collect();
     if herdr.is_empty() {
         return vec![format!(
-            "missing  herdr {} {} entry in {name} (run install)",
-            expected.target, expected.event
+            "missing  herdr {agent} {} entry in {name} (run install)",
+            entry.event
         )];
     }
-    let want = expected.matcher.map(str::to_owned);
+    let want = entry.matcher.map(str::to_owned);
     if herdr.iter().any(|(matcher, _)| *matcher == want) {
         return Vec::new();
     }
     let got = herdr[0].0.clone().unwrap_or_else(|| "(none)".into());
     vec![format!(
-        "mismatch herdr {} {} matcher is {got} in {name} (expected {})",
-        expected.target,
-        expected.event,
+        "mismatch herdr {agent} {} matcher is {got} in {name} (expected {})",
+        entry.event,
         want.unwrap_or_else(|| "(none)".into())
     )]
 }
 
+/// Whether a hook command is an RTK hook. Matches on the executable, not on any text in the
+/// command, so a path or argument that merely contains "rtk" does not count. The executable is
+/// `rtk` or `rtk.exe`, Oxide's Codex hook (`${OXIDE_RTK_PATH:-rtk}`), or Oxide's Claude
+/// PreToolUse hook (`oxide-shell.exe hook claude-pre-tool-use`), which runs `rtk rewrite`.
 fn is_rtk(command: &str) -> bool {
-    let lower = command.to_ascii_lowercase();
-    RTK_MARKERS.iter().any(|marker| lower.contains(marker))
+    let executable = executable_of(command);
+    if executable.contains(RTK_PATH_VARIABLE) {
+        return true;
+    }
+    let file = executable
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(executable)
+        .to_ascii_lowercase();
+    let stem = file.strip_suffix(".exe").unwrap_or(&file);
+    stem == "rtk" || (stem == "oxide-shell" && command.contains(OXIDE_CLAUDE_HOOK))
+}
+
+/// The executable at the start of a hook command, without quotes. A quoted path may hold spaces.
+fn executable_of(command: &str) -> &str {
+    let trimmed = command.trim_start();
+    match trimmed.strip_prefix('"') {
+        Some(rest) => rest.split('"').next().unwrap_or(""),
+        None => trimmed.split_whitespace().next().unwrap_or(""),
+    }
 }
 
 /// Every `(matcher, command)` under one event, or under all events when `event` is `None`.

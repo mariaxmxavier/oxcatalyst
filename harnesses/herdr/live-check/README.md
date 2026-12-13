@@ -13,7 +13,7 @@ resource: harnesses/herdr/live-check/
 
 1. Starts one Claude **Worker** and one Codex **Worker** in the two panes you give it (`herdr agent start <name> --kind <agent> --pane <id>`).
 2. Sends each Worker a prompt that runs a bash command through Oxide and prints a marker (`oxcatalyst-42`), then reads the recent output to confirm the marker printed.
-3. Checks that RTK compressed an eligible command (`git status`) in each Worker's output.
+3. Checks that RTK compressed an eligible command (`git status`) in each Worker's output. It reads `rtk gain` (`-Rtk` names the executable, default `rtk`) before and after the prompt and requires the savings report to change. An `RTK: <orig> -> <rewritten>` line only shows a rewrite, so it is not used as proof.
 4. Checks that Herdr's JSON is raw: `agent get` and `pane get` print one JSON object, and the Worker's pane reports an agent session of kind `id` for the expected agent.
 5. Launches the Zoetrope plugin pane for the focused Claude Worker, with `HERDR_PLUGIN_CONTEXT_JSON` naming that pane, and waits for a `zoe.exe` process that follows the Claude session.
 

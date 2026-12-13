@@ -61,8 +61,9 @@ fn main() -> ExitCode {
         Action::Status => installer::status(&layout),
         Action::Install => installer::install(&layout, options.flags),
         Action::Update => {
-            installer::update_upstream(&layout, options.flags.verbose).and_then(|mut lines| {
-                let clone = research_clone(&home)?;
+            // The research clone comes first: if it cannot be located, nothing is changed yet.
+            research_clone(&home).and_then(|clone| {
+                let mut lines = installer::update_upstream(&layout, options.flags.verbose)?;
                 lines.extend(herdr_crew::refresh(&root, &clone)?);
                 Ok(lines)
             })

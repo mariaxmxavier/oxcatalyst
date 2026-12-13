@@ -42,11 +42,14 @@ fn failing_herdr(dir: &Path) -> PathBuf {
     script
 }
 
-/// A plugin folder shaped like the real one: it holds a manifest.
+/// A plugin folder shaped like the real one after its release build: it holds the manifest and
+/// the `target/release` binary the manifest runs.
 fn plugin_folder(dir: &Path) -> PathBuf {
     let plugin = dir.join("zoetrope-plugin");
-    fs::create_dir_all(&plugin).unwrap();
+    let release = plugin.join("target").join("release");
+    fs::create_dir_all(&release).unwrap();
     fs::write(plugin.join("herdr-plugin.toml"), "id = \"oxcatalyst.zoetrope\"\n").unwrap();
+    fs::write(release.join("zoetrope-plugin.exe"), b"stub").unwrap();
     plugin
 }
 

@@ -49,6 +49,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $CodexPane,
     [string] $Herdr = $(if ($env:HERDR_BIN_PATH) { $env:HERDR_BIN_PATH } else { 'herdr' }),
     [string] $ZoetropeBin = (Join-Path $PSScriptRoot '..\zoetrope-plugin\target\release\zoetrope-plugin.exe'),
+[string] $Rtk = 'rtk',
     [string] $ClaudeFlags = '',
     [string] $CodexFlags = '',
     [int] $PromptTimeoutMs = 120000,
@@ -94,6 +95,13 @@ function Split-Flags {
     return @($Flags -split '\s+' | Where-Object { $_ })
 }
 
+function Get-RtkGain {
+    # RTK's savings report; its text changes when RTK compresses a command.
+    $text = (& $Rtk gain 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { Fail-Step 'RTK gain' "$Rtk gain exited $LASTEXITCODE" }
+    return $text
+}
+
 $workers = @(
     [pscustomobject]@{ Agent = 'claude'; Name = 'live-claude'; Pane = $ClaudePane; Flags = $ClaudeFlags },
     [pscustomobject]@{ Agent = 'codex'; Name = 'live-codex'; Pane = $CodexPane; Flags = $CodexFlags }
@@ -111,6 +119,7 @@ foreach ($w in $workers) {
 
 # 2. Each Worker runs a bash command through Oxide. The printed marker proves it ran.
 foreach ($w in $workers) {
+    $gainBefore = Get-RtkGain
     $prompt = "Run this exact command with the bash tool and reply with its output: printf 'oxcatalyst-%s\n' `$((6*7)) && git status --short"
     $r = Invoke-Herdr -Arguments @('agent', 'prompt', $w.Name, $prompt, '--wait', '--timeout', "$PromptTimeoutMs")
     if ($r.Code -ne 0) { Fail-Step "agent prompt $($w.Name)" $r.Text }
@@ -120,9 +129,12 @@ foreach ($w in $workers) {
     if (-not $read.Text.Contains('oxcatalyst-42')) {
         Fail-Step "bash $($w.Name)" 'the bash command did not print oxcatalyst-42 in recent output'
     }
-    # 3. RTK compresses an eligible command (git status) in the Worker's bash session.
-    if ($read.Text -notmatch '(?i)rtk') {
-        Fail-Step "RTK $($w.Name)" 'no RTK compression marker in recent output for the git status command'
+    # 3. RTK compresses an eligible command (git status) in the Worker's bash session. The
+    # "RTK: <orig> -> <rewritten>" line only shows a rewrite, so the proof is that RTK's own
+    # savings counters moved while the prompt ran.
+    $gainAfter = Get-RtkGain
+    if ($gainAfter -eq $gainBefore) {
+        Fail-Step "RTK $($w.Name)" 'rtk gain did not change while the git status command ran, so nothing was compressed'
     }
     Write-Output "ok   bash through Oxide and RTK compression for $($w.Name)"
 }

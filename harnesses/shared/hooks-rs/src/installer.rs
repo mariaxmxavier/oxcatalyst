@@ -318,7 +318,6 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
     let mut output = build_hook_binaries(&layout.root, flags.verbose, flags.dry_run)?;
     add_user_path(&[layout.root.join("scripts")], flags.dry_run, &mut output)?;
     output.extend(sync(layout, flags.force, flags.dry_run)?);
-    output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), flags.dry_run)?);
     let plugin = std::path::absolute(
         layout
             .root
@@ -326,7 +325,7 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
             .join("herdr")
             .join("zoetrope-plugin"),
     )?;
-    output.extend(herdr::link_plugin(&herdr::bin(), &plugin, flags.dry_run)?);
+    output.extend(build_zoetrope_plugin(&plugin, flags.verbose, flags.dry_run)?);
     if flags.dry_run {
         // A real run compiles and runs oxide through cargo; dry-run only reports it.
         output.push(format!(
@@ -336,7 +335,11 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
     } else {
         run_oxide_install(&oxide_repo, flags)?;
     }
+    // Oxide's Claude PreToolUse hook (the RTK entry) is written by the Oxide steps, so Herdr's
+    // integration check, which expects exactly one RTK hook per agent, runs after them.
     configure_oxide(layout, flags.dry_run, &mut output)?;
+    output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), flags.dry_run)?);
+    output.extend(herdr::link_plugin(&herdr::bin(), &plugin, flags.dry_run)?);
     if !flags.dry_run {
         output.extend(restart_note(&environment_before, &user_environment_snapshot()));
     }
@@ -351,98 +354,148 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
         .as_nanos();
     let temp = std::env::temp_dir().join(format!("oxcatalyst-{}-{nonce}", std::process::id()));
     fs::create_dir_all(&temp)?;
-    let result = (|| {
-        let status = run_npx(&temp)?;
-        if !status.success() {
-            return Err(io::Error::other(format!(
-                "npx skills failed ({})",
-                status.code().unwrap_or(-1)
-            )));
-        }
-        let lock_path = layout.root.join("skills-lock.json");
-        let old_value = read_lock_value(&lock_path)?;
-        let old_lock = read_skill_lock(&lock_path)?;
-        let mut merged = read_lock_value(&temp.join("skills-lock.json"))?;
-        let mut new_lock = read_skill_lock(&temp.join("skills-lock.json"))?;
-        let mut sources: BTreeMap<String, PathBuf> = new_lock
-            .keys()
-            .map(|name| {
-                (
-                    name.clone(),
-                    temp.join(".agents").join("skills").join(name),
-                )
-            })
-            .collect();
-        for skill in pinned_skills(&old_value)? {
-            if new_lock.contains_key(&skill.name) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("pinned skill '{}' collides with an upstream skill", skill.name),
-                ));
-            }
-            let dir = temp.join("pinned").join(&skill.name);
-            let hash = stage_pinned_skill(&skill, &dir, fetch_pinned_skill)?;
-            if let Some(entry) = old_value.pointer(&format!("/skills/{}", skill.name)) {
-                merged["skills"][&skill.name] = entry.clone();
-            }
-            set_pinned_hash(&mut merged, &skill.name, &hash)?;
-            new_lock.insert(skill.name.clone(), skill.skill_path.clone());
-            sources.insert(skill.name.clone(), dir);
-        }
-        let destination = layout.root.join("harnesses").join("shared").join("skills");
-        let mut staged = Vec::new();
-        for (name, path) in &new_lock {
-            let domain = skill_domain(path)?.to_owned();
-            if !safe_component(name) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("invalid upstream skill name '{name}'"),
-                ));
-            }
-            let source = sources[name].clone();
-            if !source.is_dir() {
-                return Err(io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("staged upstream skill missing: {}", source.display()),
-                ));
-            }
-            let target = destination.join(&domain).join(name);
-            if !target.starts_with(&destination) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!(
-                        "skill target escapes managed directory: {}",
-                        target.display()
-                    ),
-                ));
-            }
-            staged.push((name.clone(), domain, source, target));
-        }
-        let mut output = Vec::new();
-        for (name, path) in old_lock {
-            let domain = skill_domain(&path)?;
-            let dir = destination.join(domain).join(name);
-            if dir.exists() {
-                if verbose {
-                    output.push(format!("remove {}", dir.display()));
-                }
-                fs::remove_dir_all(dir)?;
-            }
-        }
-        for (name, domain, source, target) in staged {
-            let target_domain = destination.join(domain);
-            fs::create_dir_all(&target_domain)?;
-            if verbose {
-                output.push(format!("add    {}", target_domain.join(name).display()));
-            }
-            fs::rename(source, target)?;
-        }
-        write_lock_value(&lock_path, &merged)?;
-        Ok(output)
-    })();
+    let result = fetch_and_place(layout, &temp, verbose);
     let _ = fs::remove_dir_all(temp);
-    let mut output = result?;
+    let (mut output, lock) = result?;
+    // The lock records the new skills only after Herdr is verified, so a failed Herdr check
+    // leaves the previous lock on disk.
     output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), false)?);
+    write_lock_value(&layout.root.join("skills-lock.json"), &lock)?;
+    Ok(output)
+}
+
+/// Stage one: runs `npx skills` into `temp`, then places the upstream and pinned skills. Returns
+/// the output and the merged lock. The lock itself is written by the caller.
+fn fetch_and_place(
+    layout: &Layout,
+    temp: &Path,
+    verbose: bool,
+) -> io::Result<(Vec<String>, serde_json::Value)> {
+    let status = run_npx(temp)?;
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "npx skills failed ({})",
+            status.code().unwrap_or(-1)
+        )));
+    }
+    let lock_path = layout.root.join("skills-lock.json");
+    let old_value = read_lock_value(&lock_path)?;
+    let old_lock = read_skill_lock(&lock_path)?;
+    let destination = layout.root.join("harnesses").join("shared").join("skills");
+    let (merged, staged) = stage_upstream(temp, &old_value, &destination)?;
+    let output = place_skills(&destination, old_lock, staged, verbose)?;
+    Ok((output, merged))
+}
+
+/// A skill ready to be placed: its name, its domain folder under the managed directory, the
+/// staged source and the target it is renamed to.
+struct StagedSkill {
+    name: String,
+    domain: String,
+    source: PathBuf,
+    target: PathBuf,
+}
+
+/// Stage two: fetches the pinned GitHub skills into `temp`, merges them into the upstream lock and
+/// validates every skill that will be placed under `destination`.
+fn stage_upstream(
+    temp: &Path,
+    old_value: &serde_json::Value,
+    destination: &Path,
+) -> io::Result<(serde_json::Value, Vec<StagedSkill>)> {
+    let mut merged = read_lock_value(&temp.join("skills-lock.json"))?;
+    let mut new_lock = read_skill_lock(&temp.join("skills-lock.json"))?;
+    let mut sources: BTreeMap<String, PathBuf> = new_lock
+        .keys()
+        .map(|name| {
+            (
+                name.clone(),
+                temp.join(".agents").join("skills").join(name),
+            )
+        })
+        .collect();
+    for skill in pinned_skills(old_value)? {
+        if new_lock.contains_key(&skill.name) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("pinned skill '{}' collides with an upstream skill", skill.name),
+            ));
+        }
+        let dir = temp.join("pinned").join(&skill.name);
+        let hash = stage_pinned_skill(&skill, &dir, fetch_pinned_skill)?;
+        if let Some(entry) = old_value.pointer(&format!("/skills/{}", skill.name)) {
+            merged["skills"][&skill.name] = entry.clone();
+        }
+        set_pinned_hash(&mut merged, &skill.name, &hash)?;
+        new_lock.insert(skill.name.clone(), skill.skill_path.clone());
+        sources.insert(skill.name.clone(), dir);
+    }
+    let mut staged = Vec::new();
+    for (name, path) in &new_lock {
+        let domain = skill_domain(path)?.to_owned();
+        if !safe_component(name) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("invalid upstream skill name '{name}'"),
+            ));
+        }
+        let source = sources[name].clone();
+        if !source.is_dir() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("staged upstream skill missing: {}", source.display()),
+            ));
+        }
+        let target = destination.join(&domain).join(name);
+        if !target.starts_with(destination) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "skill target escapes managed directory: {}",
+                    target.display()
+                ),
+            ));
+        }
+        staged.push(StagedSkill {
+            name: name.clone(),
+            domain,
+            source,
+            target,
+        });
+    }
+    Ok((merged, staged))
+}
+
+/// Stage three: removes the skills the previous lock placed, then renames the staged skills into
+/// their domain folders.
+fn place_skills(
+    destination: &Path,
+    old_lock: BTreeMap<String, String>,
+    staged: Vec<StagedSkill>,
+    verbose: bool,
+) -> io::Result<Vec<String>> {
+    let mut output = Vec::new();
+    for (name, path) in old_lock {
+        let domain = skill_domain(&path)?;
+        let dir = destination.join(domain).join(name);
+        if dir.exists() {
+            if verbose {
+                output.push(format!("remove {}", dir.display()));
+            }
+            fs::remove_dir_all(dir)?;
+        }
+    }
+    for skill in staged {
+        let target_domain = destination.join(&skill.domain);
+        fs::create_dir_all(&target_domain)?;
+        if verbose {
+            output.push(format!(
+                "add    {}",
+                target_domain.join(&skill.name).display()
+            ));
+        }
+        fs::rename(skill.source, skill.target)?;
+    }
     Ok(output)
 }
 
@@ -887,6 +940,30 @@ fn build_hook_binaries(root: &Path, verbose: bool, dry_run: bool) -> io::Result<
         }
     }
     Ok(output)
+}
+
+/// Builds the Zoetrope plugin's release binary, which its manifest runs. Herdr links the plugin
+/// only after this build exists. A dry run only lists the call.
+fn build_zoetrope_plugin(plugin: &Path, verbose: bool, dry_run: bool) -> io::Result<Vec<String>> {
+    let manifest = plugin.join("Cargo.toml");
+    let line = format!(
+        "build cargo build --release --manifest-path {}",
+        manifest.display()
+    );
+    if !dry_run {
+        run_command(
+            "cargo",
+            &[
+                "build".into(),
+                "--release".into(),
+                "--manifest-path".into(),
+                manifest.as_os_str().to_owned(),
+            ],
+            plugin,
+            verbose,
+        )?;
+    }
+    Ok(vec![line])
 }
 
 pub fn replace_pending(pending: &Path, target: &Path) -> io::Result<()> {
@@ -1582,6 +1659,16 @@ mod tests {
         assert!(output[0].starts_with("build cargo build --release --bins"));
         assert!(!root.join("harnesses").join("shared").join("hooks").exists());
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn zoetrope_build_dry_run_names_its_manifest_without_running_cargo() {
+        let plugin = temp_root().join("zoetrope-plugin");
+        let output = build_zoetrope_plugin(&plugin, false, true).unwrap();
+        assert_eq!(output.len(), 1, "{output:?}");
+        assert!(output[0].contains("cargo build --release"), "{output:?}");
+        assert!(output[0].contains("zoetrope-plugin"), "{output:?}");
+        assert!(!plugin.exists(), "dry run must not create the plugin folder");
     }
 
     const HERDR_COMMIT: &str = "2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";

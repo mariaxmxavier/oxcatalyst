@@ -3,6 +3,7 @@
 //! Runs the doctor from the stable Oxide bin directory under a bounded time and keeps its one
 //! human line. Missing binary, timeout or a missing line all yield `None`, so callers fail open.
 
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -80,6 +81,15 @@ pub fn run(home: &Path, args: &[&str]) -> Option<String> {
         }
     }
     receiver.recv_timeout(POLL_GRACE).ok().flatten()
+}
+
+/// Sets the doctor line as the visible `message` of a SessionStart result. A missing result
+/// becomes a new object, so callers can add their own fields to the returned value.
+#[must_use]
+pub fn with_message(result: Option<Value>, line: &str) -> Value {
+    let mut value = result.unwrap_or_else(|| json!({}));
+    value["message"] = json!(line);
+    value
 }
 
 /// Kills the doctor and its children (it reads the user PATH through PowerShell on Windows).

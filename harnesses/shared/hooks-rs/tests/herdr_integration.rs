@@ -181,3 +181,51 @@ fn drift_reports_a_herdr_binary_that_cannot_run() {
     let drift = herdr::drift(&dir.join("no-such-herdr.exe").to_string_lossy(), &paths);
     assert!(drift.iter().any(|l| l.starts_with("missing") && l.contains("herdr")), "{drift:?}");
 }
+
+#[test]
+fn rtk_count_ignores_hooks_that_only_mention_rtk_in_a_path() {
+    let dir = temp_dir("rtk-path-codex");
+    let bin = stub_herdr(&dir, CURRENT);
+    let codex = r#"{ "hooks": {
+  "SessionStart": [
+    { "hooks": [ { "type": "command", "command": "\"C:/Users/u/.codex/hooks/herdr-agent-state.ps1\" session", "timeout": 10 } ] },
+    { "matcher": "startup|resume", "hooks": [ { "type": "command", "command": "\"C:/Users/u/rtk-notes/tools/notify.exe\" hook codex" } ] }
+  ],
+  "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "\"${OXIDE_RTK_PATH:-rtk}\" hook codex" } ] } ]
+} }"#;
+    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), codex);
+    assert!(herdr::drift(&bin, &paths).is_empty(), "a path containing rtk is not an RTK hook");
+}
+
+#[test]
+fn rtk_count_ignores_non_rtk_executables_that_mention_rtk_in_a_directory() {
+    let dir = temp_dir("rtk-path-claude");
+    let bin = stub_herdr(&dir, CURRENT);
+    let claude = claude_settings(CLAUDE_SESSION_MATCHER).replace(
+        "\"command\": \"~/.oxide/bin/oxide-shell.exe hook claude-pre-tool-use\" }",
+        "\"command\": \"~/.oxide/bin/oxide-shell.exe hook claude-pre-tool-use\" },\n        { \"type\": \"command\", \"command\": \"C:/rtk-audit/log.exe --quiet\" }",
+    );
+    let paths = paths(&dir, &claude, &codex_hooks(1));
+    assert!(herdr::drift(&bin, &paths).is_empty(), "C:/rtk-audit/log.exe is not an RTK hook");
+}
+
+#[test]
+fn rtk_count_recognises_rtk_executables_with_spaces_in_their_path() {
+    let dir = temp_dir("rtk-quoted-path");
+    let bin = stub_herdr(&dir, CURRENT);
+    let codex = r#"{ "hooks": {
+  "SessionStart": [ { "hooks": [ { "type": "command", "command": "\"C:/Users/u/.codex/hooks/herdr-agent-state.ps1\" session", "timeout": 10 } ] } ],
+  "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "\"C:/Program Files/rtk/rtk.exe\" hook codex" } ] } ]
+} }"#;
+    let paths = paths(&dir, &claude_settings(CLAUDE_SESSION_MATCHER), codex);
+    assert!(herdr::drift(&bin, &paths).is_empty(), "a quoted rtk.exe path is one RTK hook");
+}
+
+#[test]
+fn link_plugin_refuses_a_plugin_that_has_no_release_build() {
+    let dir = temp_dir("plugin-unbuilt");
+    fs::write(dir.join("herdr-plugin.toml"), "").unwrap();
+    let error = herdr::link_plugin("herdr", &dir, false).expect_err("unbuilt plugin must not link");
+    assert!(error.to_string().contains("zoetrope-plugin.exe"), "{error}");
+    assert!(error.to_string().contains("release"), "{error}");
+}

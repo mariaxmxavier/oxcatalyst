@@ -61,6 +61,7 @@ fn stub_herdr(dir: &Path) -> PathBuf {
         "bash> printf 'oxcatalyst-%s\\n' $((6*7)) && git status --short\nrtk: compressed\noxcatalyst-42\n",
     )
     .unwrap();
+    stub_rtk(dir, false);
     script
 }
 
@@ -88,10 +89,28 @@ fn run_check(herdr: &Path, zoetrope: &Path, extra: &[&str]) -> Output {
         .arg(herdr)
         .args(["-ZoetropeBin"])
         .arg(zoetrope)
+        .args(["-Rtk"])
+        .arg(herdr.with_file_name("rtk-stub.cmd"))
         .args(["-ClaudePane", "w-claude", "-CodexPane", "w-codex", "-SkipZoeProcessCheck"])
         .args(extra)
         .output()
         .expect("powershell.exe should run")
+}
+
+/// Writes the `rtk` stub next to the Herdr stub. Its `gain` report counts its own calls, so the
+/// savings text changes each time RTK runs; `constant` keeps the report the same instead.
+fn stub_rtk(dir: &Path, constant: bool) {
+    let body = if constant {
+        "@echo off\r\necho saved 0 tokens\r\nexit /b 0\r\n"
+    } else {
+        concat!(
+            "@echo off\r\n",
+            "echo %*>>\"%~dp0rtk-calls.log\"\r\n",
+            "for /f %%n in ('type \"%~dp0rtk-calls.log\" ^| find /c /v \"\"') do echo saved %%n tokens\r\n",
+            "exit /b 0\r\n"
+        )
+    };
+    fs::write(dir.join("rtk-stub.cmd"), body).unwrap();
 }
 
 fn text(output: &Output) -> String {
@@ -195,20 +214,23 @@ fn non_json_herdr_output_fails_the_raw_json_check() {
 }
 
 #[test]
-fn missing_rtk_compression_marker_fails_the_check() {
+fn unchanged_rtk_gain_fails_the_compression_check() {
     let dir = temp_dir("no-rtk");
     let herdr = stub_herdr(&dir);
     let zoetrope = stub_zoetrope(&dir);
+    // A "RTK:" line in the pane is not proof of compression; only RTK's savings must move.
     fs::write(
         dir.join("read-live-claude.txt"),
-        "bash> printf 'oxcatalyst-%s\\n' $((6*7)) && git status --short\noxcatalyst-42\n",
+        "bash> printf 'oxcatalyst-%s\\n' $((6*7)) && git status --short\nRTK: git status -> rtk git status\noxcatalyst-42\n",
     )
     .unwrap();
+    stub_rtk(&dir, true);
 
     let output = run_check(&herdr, &zoetrope, &[]);
     let out = text(&output);
     assert!(!output.status.success(), "{out}");
     assert!(out.contains("RTK"), "{out}");
+    assert!(out.contains("compressed"), "{out}");
 }
 
 #[test]

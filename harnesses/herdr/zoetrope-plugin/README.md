@@ -38,7 +38,7 @@ Messages cover: no focused pane, no agent session, session not read yet, a pane 
 - `HERDR_BIN_PATH`: Herdr executable, default `herdr`.
 - `ZOE_BIN`: Zoetrope executable, default `zoe` on PATH.
 - `HERDR_PLUGIN_ID`: plugin id used by `open`, default `oxcatalyst.zoetrope`.
-- For Codex panes, `CODEX_HOME` defaults to `%USERPROFILE%\.codex` when unset, and `HOME` defaults to `%USERPROFILE%` when unset, so `zoe` can find sessions on Windows.
+- For Codex panes, `CODEX_HOME` defaults to `%USERPROFILE%\.codex` when unset, and `HOME` defaults to `%USERPROFILE%` when unset, so `zoe` can find sessions on Windows. This is an accepted deviation from the spec, which puts the `CODEX_HOME` fix in Oxide: Oxide's T2 change only adds a doctor check, and nothing yet sets `CODEX_HOME` for the user. Remove this fallback once Oxide provisions it.
 
 ## Tests
 

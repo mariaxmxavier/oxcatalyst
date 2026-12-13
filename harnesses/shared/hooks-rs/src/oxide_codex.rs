@@ -36,7 +36,7 @@ pub fn augment(result: Option<Value>, home: &Path) -> Option<Value> {
     let Some(line) = run_doctor(home) else {
         return result;
     };
-    let mut value = result.unwrap_or_else(|| json!({}));
+    let mut value = oxide_doctor::with_message(result, &line);
     if is_healthy(&line) {
         let context = match value.get("context").and_then(Value::as_str) {
             Some(existing) if !existing.trim().is_empty() => {
@@ -46,6 +46,5 @@ pub fn augment(result: Option<Value>, home: &Path) -> Option<Value> {
         };
         value["context"] = json!(context);
     }
-    value["message"] = json!(line);
     Some(value)
 }
