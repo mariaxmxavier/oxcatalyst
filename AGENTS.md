@@ -2,7 +2,7 @@
 
 - Skills listed in `skills-lock.json` are upstream copies; never edit them by hand.
 - Update them only with `oxcatalyst update`, which places each skill in its upstream domain folder.
-- Deploy with `scripts/oxcatalyst.ps1`; never copy skills into global folders.
+- Deploy with `cargo run --manifest-path harnesses/shared/hooks-rs/Cargo.toml --bin oxcatalyst -- install` (then `oxcatalyst sync`); never copy skills into global folders.
 
 ## Shell (Oxide) and RTK
 

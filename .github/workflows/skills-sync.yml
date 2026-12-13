@@ -15,13 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Sync mattpocock/skills
-        shell: pwsh
-        run: ./scripts/oxcatalyst.ps1 update --verbose
+        run: cargo run --manifest-path harnesses/shared/hooks-rs/Cargo.toml --bin oxcatalyst -- update --verbose
 
       - name: Create pull request
         uses: peter-evans/create-pull-request@v7

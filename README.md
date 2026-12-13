@@ -12,8 +12,11 @@ agents (`harnesses/<claude|codex>/agents`, when present) are linked as folders i
 | Codex | `~/.agents/skills/` |
 
 ```powershell
-.\scripts\oxcatalyst.ps1 install --force --verbose   # first run; adds scripts\ to the user PATH
-oxcatalyst sync | status | uninstall                 # --dry-run previews any command
+cargo run --manifest-path harnesses/shared/hooks-rs/Cargo.toml --bin oxcatalyst -- install --force --verbose
+# Open a new terminal after the first install adds scripts/ to the user PATH.
+oxcatalyst sync                                      # --dry-run previews changes
+oxcatalyst status
+oxcatalyst uninstall
 oxcatalyst update                                    # refresh upstream skills, pinned by skills-lock.json
 ```
 
@@ -21,7 +24,8 @@ oxcatalyst update                                    # refresh upstream skills, 
 (plus `~/.agents/skills`, keeping Codex's `~/.codex/skills/.system`) before linking. Without it,
 only links pointing into this repository are created or removed.
 
-Rust maintenance utilities live in `harnesses/shared/hooks-rs`:
+The installer builds and installs `scripts/oxcatalyst.exe` plus the hook, notification, wizard, and
+HITL binaries. Rust maintenance utilities live in `harnesses/shared/hooks-rs`:
 
 ```powershell
 cargo run --manifest-path harnesses/shared/hooks-rs/Cargo.toml --bin list_skills

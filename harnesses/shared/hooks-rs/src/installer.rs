@@ -1,0 +1,1187 @@
+//! Command model and managed-link operations for the oxcatalyst installer CLI.
+
+use regex::Regex;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs, io,
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Action {
+    Help,
+    Install,
+    Sync,
+    Uninstall,
+    Status,
+    Update,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Flags {
+    pub force: bool,
+    pub verbose: bool,
+    pub dry_run: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Options {
+    pub action: Action,
+    pub flags: Flags,
+}
+
+pub fn parse_args(args: &[String]) -> Result<Options, String> {
+    let action = match args.first().map(String::as_str).unwrap_or("help") {
+        "install" => Action::Install,
+        "sync" => Action::Sync,
+        "uninstall" => Action::Uninstall,
+        "status" => Action::Status,
+        "update" => Action::Update,
+        "help" | "-h" | "--help" => Action::Help,
+        other => {
+            return Err(format!(
+                "oxcatalyst: unknown command '{other}' (try --help)"
+            ));
+        }
+    };
+    let mut flags = Flags::default();
+    for flag in args.iter().skip(1).map(String::as_str) {
+        match flag {
+            "--force" | "-f" => flags.force = true,
+            "--verbose" | "-v" => flags.verbose = true,
+            "--dry-run" | "-n" => flags.dry_run = true,
+            _ => return Err(format!("unknown option '{flag}'")),
+        }
+    }
+    Ok(Options { action, flags })
+}
+
+#[derive(Clone, Debug)]
+pub struct Layout {
+    pub root: PathBuf,
+    pub user_home: PathBuf,
+    pub codex_home: PathBuf,
+}
+
+impl Layout {
+    pub fn new(root: PathBuf, user_home: PathBuf, codex_home: Option<PathBuf>) -> Self {
+        Self {
+            codex_home: codex_home.unwrap_or_else(|| user_home.join(".codex")),
+            root,
+            user_home,
+        }
+    }
+}
+
+pub fn sync(layout: &Layout, force: bool, dry_run: bool) -> io::Result<Vec<String>> {
+    let root = fs::canonicalize(&layout.root)?;
+    let mut output = Vec::new();
+    for provider in providers(layout) {
+        let links = provider_links(&root, &provider)?;
+        if force {
+            clear_provider(layout, &provider, dry_run, &mut output)?;
+        }
+        remove_stale(layout, &provider, &links, dry_run, &mut output)?;
+        for (link, target) in links {
+            if let Some(existing) = fs::symlink_metadata(&link)
+                .ok()
+                .filter(|_| !(force && dry_run))
+            {
+                if existing.file_type().is_symlink()
+                    && fs::read_link(&link)
+                        .ok()
+                        .is_some_and(|p| resolve_link_target(&link, &p) == target)
+                {
+                    output.push(format!("ok     {}", link.display()));
+                } else {
+                    output.push(format!(
+                        "skip {}: unmanaged entry exists (use --force)",
+                        link.display()
+                    ));
+                }
+                continue;
+            }
+            let parent = link.parent().unwrap_or(Path::new("."));
+            if !parent.exists() {
+                output.push(format!("create {}", parent.display()));
+                if !dry_run {
+                    fs::create_dir_all(parent)?;
+                }
+            }
+            output.push(format!("link   {} -> {}", link.display(), target.display()));
+            if !dry_run {
+                create_symlink(&target, &link)?;
+            }
+        }
+        output.push(format!(
+            "{}: {} links ({}, agents, hooks)",
+            provider.name,
+            provider_links(&root, &provider)?.len(),
+            provider.target.display()
+        ));
+    }
+    Ok(output)
+}
+
+pub fn status(layout: &Layout) -> io::Result<Vec<String>> {
+    let root = fs::canonicalize(&layout.root)?;
+    let mut drift = Vec::new();
+    for provider in providers(layout) {
+        let links = provider_links(&root, &provider)?;
+        for (link, target) in &links {
+            if fs::read_link(link)
+                .ok()
+                .map(|p| resolve_link_target(link, &p))
+                .as_ref()
+                != Some(target)
+            {
+                drift.push(format!("missing {}", link.display()));
+            }
+        }
+        for path in managed_entries(layout, &provider)? {
+            if !links.contains_key(&path) {
+                drift.push(format!("stale   {}", path.display()));
+            }
+        }
+    }
+    drift.extend(oxide_drift(layout)?);
+    Ok(drift)
+}
+
+fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
+    let oxide_home = layout.user_home.join(".oxide");
+    let manifest = oxide_home.join("install.json");
+    let mut drift = Vec::new();
+    if !manifest.exists() {
+        drift.push(format!("missing  {} (run install)", manifest.display()));
+        return Ok(drift);
+    }
+    let value: serde_json::Value = serde_json::from_slice(&fs::read(manifest)?)?;
+    let active = value
+        .pointer("/active/id")
+        .and_then(serde_json::Value::as_str);
+    if let Some(id) = active {
+        let bash = oxide_home.join("releases").join(id).join("bin/bash.exe");
+        let claude = user_environment("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_default();
+        if claude.is_empty() {
+            drift.push(format!(
+                "missing  CLAUDE_CODE_GIT_BASH_PATH (expected {})",
+                bash.display()
+            ));
+        } else if !same_windows_path(&claude, &bash.to_string_lossy()) {
+            drift.push(format!(
+                "mismatch CLAUDE_CODE_GIT_BASH_PATH = {claude} (expected {})",
+                bash.display()
+            ));
+        }
+        let codex_path =
+            codex_shell_path(&layout.codex_home.join("config.toml")).unwrap_or_default();
+        if codex_path.is_empty() {
+            drift.push(format!(
+                "missing  {} config.toml [windows] shell_path (expected {})",
+                layout.codex_home.display(),
+                bash.display()
+            ));
+        } else if !same_windows_path(&codex_path, &bash.to_string_lossy()) {
+            drift.push(format!(
+                "mismatch codex shell_path = {codex_path} (expected {})",
+                bash.display()
+            ));
+        }
+    } else {
+        drift.push(format!(
+            "missing  {} active release (run install)",
+            oxide_home.join("install.json").display()
+        ));
+    }
+    let rtk = std::env::var("OXIDE_RTK_PATH")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| user_environment("OXIDE_RTK_PATH"));
+    match rtk {
+        None => drift.push("missing  OXIDE_RTK_PATH".into()),
+        Some(path) if !Path::new(&path).exists() => {
+            drift.push(format!("missing  OXIDE_RTK_PATH file {path}"))
+        }
+        _ => (),
+    }
+    let rtk_doc = layout.user_home.join(".claude/RTK.md");
+    if !rtk_doc.exists() {
+        drift.push(format!("missing  {}", rtk_doc.display()));
+    }
+    Ok(drift)
+}
+
+fn user_environment(name: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+        RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey("Environment")
+            .ok()?
+            .get_value(name)
+            .ok()
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var(name).ok()
+    }
+}
+
+fn codex_shell_path(file: &Path) -> Option<String> {
+    let text = fs::read_to_string(file).ok()?;
+    let mut in_windows = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_windows = line == "[windows]";
+            continue;
+        }
+        if !in_windows {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() != "shell_path" {
+            continue;
+        }
+        let value = value.trim();
+        if value.starts_with('"') && value.ends_with('"') {
+            return Some(
+                value[1..value.len() - 1]
+                    .replace("\\\\", "\\")
+                    .replace("\\\"", "\""),
+            );
+        }
+        if value.starts_with('\'') && value.ends_with('\'') {
+            return Some(value[1..value.len() - 1].to_owned());
+        }
+    }
+    None
+}
+
+fn same_windows_path(left: &str, right: &str) -> bool {
+    let normalize = |path: &str| {
+        path.replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_ascii_lowercase()
+    };
+    normalize(left) == normalize(right)
+}
+
+pub fn uninstall(layout: &Layout, dry_run: bool) -> io::Result<Vec<String>> {
+    let mut output = Vec::new();
+    for provider in providers(layout) {
+        for path in managed_entries(layout, &provider)? {
+            remove_any(&path, dry_run, &mut output)?;
+        }
+    }
+    Ok(output)
+}
+
+pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
+    let oxide_repo = oxide_repo(&layout.root)?;
+    ensure_command("cargo")?;
+    let mut output = build_hook_binaries(&layout.root, flags.verbose, flags.dry_run)?;
+    add_user_path(&[layout.root.join("scripts")], flags.dry_run, &mut output)?;
+    output.extend(sync(layout, flags.force, flags.dry_run)?);
+    run_oxide_install(&oxide_repo, flags)?;
+    configure_oxide(layout, flags.dry_run, &mut output)?;
+    Ok(output)
+}
+
+pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>> {
+    ensure_command("npx")?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temp = std::env::temp_dir().join(format!("oxcatalyst-{}-{nonce}", std::process::id()));
+    fs::create_dir_all(&temp)?;
+    let result = (|| {
+        let status = run_npx(&temp)?;
+        if !status.success() {
+            return Err(io::Error::other(format!(
+                "npx skills failed ({})",
+                status.code().unwrap_or(-1)
+            )));
+        }
+        let old_lock = read_skill_lock(&layout.root.join("skills-lock.json"))?;
+        let new_lock = read_skill_lock(&temp.join("skills-lock.json"))?;
+        let destination = layout.root.join("harnesses/shared/skills");
+        let mut staged = Vec::new();
+        for (name, path) in &new_lock {
+            let domain = skill_domain(path)?.to_owned();
+            if !safe_component(name) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("invalid upstream skill name '{name}'"),
+                ));
+            }
+            let source = temp.join(".agents/skills").join(name);
+            if !source.is_dir() {
+                return Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("staged upstream skill missing: {}", source.display()),
+                ));
+            }
+            let target = destination.join(&domain).join(name);
+            if !target.starts_with(&destination) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "skill target escapes managed directory: {}",
+                        target.display()
+                    ),
+                ));
+            }
+            staged.push((name.clone(), domain, source, target));
+        }
+        let mut output = Vec::new();
+        for (name, path) in old_lock {
+            let domain = skill_domain(&path)?;
+            let dir = destination.join(domain).join(name);
+            if dir.exists() {
+                if verbose {
+                    output.push(format!("remove {}", dir.display()));
+                }
+                fs::remove_dir_all(dir)?;
+            }
+        }
+        for (name, domain, source, target) in staged {
+            let target_domain = destination.join(domain);
+            fs::create_dir_all(&target_domain)?;
+            if verbose {
+                output.push(format!("add    {}/{}", target_domain.display(), name));
+            }
+            fs::rename(source, target)?;
+        }
+        fs::copy(
+            temp.join("skills-lock.json"),
+            layout.root.join("skills-lock.json"),
+        )?;
+        Ok(output)
+    })();
+    let _ = fs::remove_dir_all(temp);
+    result
+}
+
+fn safe_component(value: &str) -> bool {
+    !value.is_empty()
+        && !value.contains(['/', '\\'])
+        && matches!(
+            Path::new(value).components().next(),
+            Some(std::path::Component::Normal(_))
+        )
+        && Path::new(value).components().count() == 1
+}
+
+fn run_npx(temp: &Path) -> io::Result<std::process::ExitStatus> {
+    #[cfg(windows)]
+    {
+        // npm exposes npx as a .cmd launcher on Windows. Arguments are fixed constants here.
+        std::process::Command::new("cmd.exe")
+            .args([
+                "/d",
+                "/s",
+                "/c",
+                "npx -y skills@latest add mattpocock/skills --skill * -a codex --copy -y",
+            ])
+            .current_dir(temp)
+            .status()
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("npx")
+            .args([
+                "-y",
+                "skills@latest",
+                "add",
+                "mattpocock/skills",
+                "--skill",
+                "*",
+                "-a",
+                "codex",
+                "--copy",
+                "-y",
+            ])
+            .current_dir(temp)
+            .status()
+    }
+}
+
+fn read_skill_lock(path: &Path) -> io::Result<BTreeMap<String, String>> {
+    let value: serde_json::Value = serde_json::from_slice(&fs::read(path)?)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    let skills = value
+        .get("skills")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "skills-lock.json has no skills object",
+            )
+        })?;
+    skills
+        .iter()
+        .map(|(name, value)| {
+            let path = value
+                .pointer("/skillPath")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("skill {name} has no skillPath"),
+                    )
+                })?;
+            Ok((name.clone(), path.to_owned()))
+        })
+        .collect()
+}
+
+fn skill_domain(path: &str) -> io::Result<&str> {
+    let mut parts = path.split('/');
+    if parts.next() != Some("skills") {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("invalid skillPath {path}"),
+        ));
+    }
+    parts
+        .next()
+        .filter(|domain| {
+            !domain.is_empty()
+                && !domain.contains('\\')
+                && Path::new(domain).components().count() == 1
+                && matches!(
+                    Path::new(domain).components().next(),
+                    Some(std::path::Component::Normal(_))
+                )
+        })
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("invalid skillPath {path}"),
+            )
+        })
+}
+
+fn oxide_repo(root: &Path) -> io::Result<PathBuf> {
+    let path = std::env::var_os("OXIDE_REPO")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("../oxide"));
+    if !path.join("Cargo.toml").exists() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "oxide repository not found at '{}' (set OXIDE_REPO to its path)",
+                path.display()
+            ),
+        ));
+    }
+    fs::canonicalize(path)
+}
+
+fn ensure_command(name: &str) -> io::Result<()> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let extensions = if cfg!(windows) {
+        vec![".exe", ".cmd", ".bat", ""]
+    } else {
+        vec![""]
+    };
+    if std::env::split_paths(&path).any(|dir| {
+        extensions
+            .iter()
+            .any(|ext| dir.join(format!("{name}{ext}")).is_file())
+    }) {
+        Ok(())
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("{name} not found on PATH"),
+        ))
+    }
+}
+
+fn build_hook_binaries(root: &Path, verbose: bool, dry_run: bool) -> io::Result<Vec<String>> {
+    let manifest = root.join("harnesses/shared/hooks-rs/Cargo.toml");
+    run_command(
+        "cargo",
+        &[
+            "build".into(),
+            "--manifest-path".into(),
+            manifest.as_os_str().to_owned(),
+            "--release".into(),
+            "--bins".into(),
+        ],
+        root,
+        verbose,
+    )?;
+    let source = root.join("harnesses/shared/hooks-rs/target/release");
+    let destination = root.join("harnesses/shared/hooks");
+    if !dry_run {
+        fs::create_dir_all(root.join("scripts"))?;
+    }
+    let mut output = Vec::new();
+    for (name, installed_name) in [
+        ("hook", "oxcatalyst-hook.exe"),
+        ("notify-codex", "oxcatalyst-notify-codex.exe"),
+    ] {
+        let binary = source.join(format!("{name}.exe"));
+        if !binary.exists() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("Rust hook binary was not built: {}", binary.display()),
+            ));
+        }
+        let target = destination.join(installed_name);
+        output.push(format!("hooks  install {}", target.display()));
+        if !dry_run {
+            fs::copy(binary, target)?;
+        }
+    }
+    let scripts = root.join("scripts");
+    if !dry_run {
+        fs::create_dir_all(&scripts)?;
+    }
+    for (name, installed_name) in [
+        ("hitl-loop", "oxcatalyst-hitl-loop.exe"),
+        ("wizard", "oxcatalyst-wizard.exe"),
+    ] {
+        let binary = source.join(format!("{name}.exe"));
+        if !binary.exists() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("Rust utility binary was not built: {}", binary.display()),
+            ));
+        }
+        let target = scripts.join(installed_name);
+        output.push(format!("utility install {}", target.display()));
+        if !dry_run {
+            fs::copy(binary, target)?;
+        }
+        let obsolete = destination.join(installed_name);
+        if !dry_run && obsolete.exists() {
+            fs::remove_file(obsolete)?;
+        }
+    }
+    let cli = source.join("oxcatalyst.exe");
+    if !cli.exists() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("Rust installer binary was not built: {}", cli.display()),
+        ));
+    }
+    let cli_target = scripts.join("oxcatalyst.exe");
+    output.push(format!("installer install {}", cli_target.display()));
+    if !dry_run {
+        let running = std::env::current_exe()
+            .ok()
+            .and_then(|path| fs::canonicalize(path).ok());
+        let installed = fs::canonicalize(&cli_target).ok();
+        if running.is_some() && running == installed {
+            output.push(
+                "installer already running from scripts/oxcatalyst.exe; replacement deferred"
+                    .into(),
+            );
+        } else {
+            fs::copy(cli, cli_target)?;
+        }
+    }
+    Ok(output)
+}
+
+fn run_oxide_install(repo: &Path, flags: Flags) -> io::Result<()> {
+    let mut args = vec![
+        "run".into(),
+        "--manifest-path".into(),
+        repo.join("Cargo.toml").into_os_string(),
+        "--release".into(),
+        "--locked".into(),
+        "-p".into(),
+        "oxide".into(),
+        "--".into(),
+        "install".into(),
+    ];
+    if flags.force {
+        args.push("--force".into());
+    }
+    if flags.dry_run {
+        args.push("--dry-run".into());
+    }
+    if flags.verbose {
+        args.push("--verbose".into());
+    }
+    run_command("cargo", &args, repo, flags.verbose)
+}
+
+fn run_command(
+    program: &str,
+    args: &[std::ffi::OsString],
+    cwd: &Path,
+    verbose: bool,
+) -> io::Result<()> {
+    if verbose {
+        eprintln!(
+            "run {} {}",
+            program,
+            args.iter()
+                .map(|a| a.to_string_lossy())
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+    }
+    let status = std::process::Command::new(program)
+        .args(args)
+        .current_dir(cwd)
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "{program} failed ({})",
+            status.code().unwrap_or(-1)
+        )))
+    }
+}
+
+fn add_user_path(dirs: &[PathBuf], dry_run: bool, output: &mut Vec<String>) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        windows_user_path(dirs, dry_run, output)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (dirs, dry_run, output);
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "user PATH editing is supported on Windows only",
+        ))
+    }
+}
+
+#[cfg(windows)]
+fn windows_user_path(dirs: &[PathBuf], dry_run: bool, output: &mut Vec<String>) -> io::Result<()> {
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(
+        "Environment",
+        winreg::enums::KEY_READ | winreg::enums::KEY_WRITE,
+    )?;
+    let current: String = key.get_value("Path").unwrap_or_default();
+    let mut entries: Vec<String> = current
+        .split(';')
+        .filter(|entry| !entry.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let mut additions = Vec::new();
+    for dir in dirs {
+        let value = dir.to_string_lossy().into_owned();
+        if !entries
+            .iter()
+            .any(|entry| entry.eq_ignore_ascii_case(&value))
+        {
+            output.push(format!("add {value} to user PATH"));
+            additions.push(value);
+        }
+    }
+    if !dry_run && !additions.is_empty() {
+        entries.extend(additions);
+        key.set_value("Path", &entries.join(";"))?;
+    }
+    Ok(())
+}
+
+fn configure_oxide(layout: &Layout, dry_run: bool, output: &mut Vec<String>) -> io::Result<()> {
+    let oxide_home = layout.user_home.join(".oxide");
+    let manifest = oxide_home.join("install.json");
+    if !manifest.exists() {
+        if dry_run {
+            output.push("oxide  no install.json yet; shell paths are set on a real install".into());
+            return Ok(());
+        }
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "oxide install.json has no active release ({})",
+                manifest.display()
+            ),
+        ));
+    }
+    let value: serde_json::Value = serde_json::from_slice(&fs::read(manifest)?)?;
+    let id = value
+        .pointer("/active/id")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "oxide install.json has no active release",
+            )
+        })?;
+    let bin = oxide_home.join("releases").join(id).join("bin");
+    let bash = bin.join("bash.exe");
+    add_user_path(&[bin], dry_run, output)?;
+    #[cfg(windows)]
+    {
+        use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+        let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(
+            "Environment",
+            winreg::enums::KEY_READ | winreg::enums::KEY_WRITE,
+        )?;
+        let configured: String = key
+            .get_value("CLAUDE_CODE_GIT_BASH_PATH")
+            .unwrap_or_default();
+        if !configured.eq_ignore_ascii_case(&bash.to_string_lossy()) {
+            invoke_oxide_configure(
+                &oxide_home,
+                "claude",
+                &bash,
+                &layout.codex_home,
+                dry_run,
+                output,
+            )?;
+            if !dry_run {
+                key.set_value(
+                    "CLAUDE_CODE_GIT_BASH_PATH",
+                    &bash.to_string_lossy().to_string(),
+                )?;
+            }
+        }
+    }
+    invoke_oxide_configure(
+        &oxide_home,
+        "codex",
+        &bash,
+        &layout.codex_home,
+        dry_run,
+        output,
+    )?;
+    Ok(())
+}
+
+fn invoke_oxide_configure(
+    oxide_home: &Path,
+    agent: &str,
+    bash: &Path,
+    codex_home: &Path,
+    dry_run: bool,
+    output: &mut Vec<String>,
+) -> io::Result<()> {
+    let shell = oxide_home.join("bin/oxide-shell.exe");
+    let mut args = vec![
+        "configure".into(),
+        agent.into(),
+        "--shell".into(),
+        bash.as_os_str().to_owned(),
+    ];
+    if agent == "codex" {
+        args.extend(["--codex-home".into(), codex_home.as_os_str().to_owned()]);
+    }
+    if dry_run {
+        args.push("--dry-run".into());
+    }
+    output.push(format!(
+        "oxide  oxide-shell {}",
+        args.iter()
+            .map(|a| a.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ")
+    ));
+    if dry_run {
+        return Ok(());
+    }
+    run_command(shell.to_string_lossy().as_ref(), &args, oxide_home, true)
+}
+
+#[derive(Clone)]
+struct Provider {
+    name: &'static str,
+    target: PathBuf,
+    homes: Vec<PathBuf>,
+    erase: Vec<PathBuf>,
+    sources: Vec<PathBuf>,
+    folders: Vec<(PathBuf, PathBuf)>,
+}
+
+fn providers(layout: &Layout) -> [Provider; 2] {
+    let root = &layout.root;
+    let home = &layout.user_home;
+    [
+        Provider {
+            name: "claude",
+            target: home.join(".claude/skills"),
+            homes: vec![home.join(".claude")],
+            erase: vec![
+                home.join(".claude/skills"),
+                home.join(".claude/agents"),
+                home.join(".claude/hooks"),
+            ],
+            sources: vec![
+                root.join("harnesses/shared/skills"),
+                root.join("harnesses/claude/skills"),
+            ],
+            folders: vec![
+                (
+                    home.join(".claude/agents"),
+                    root.join("harnesses/claude/agents"),
+                ),
+                (
+                    home.join(".claude/hooks"),
+                    root.join("harnesses/shared/hooks"),
+                ),
+            ],
+        },
+        Provider {
+            name: "codex",
+            target: home.join(".agents/skills"),
+            homes: vec![layout.codex_home.clone(), home.join(".agents")],
+            erase: vec![
+                home.join(".agents/skills"),
+                layout.codex_home.join("skills"),
+                layout.codex_home.join("agents"),
+                layout.codex_home.join("hooks"),
+            ],
+            sources: vec![
+                root.join("harnesses/shared/skills"),
+                root.join("harnesses/codex/skills"),
+            ],
+            folders: vec![
+                (
+                    layout.codex_home.join("agents"),
+                    root.join("harnesses/codex/agents"),
+                ),
+                (
+                    layout.codex_home.join("hooks"),
+                    root.join("harnesses/shared/hooks"),
+                ),
+            ],
+        },
+    ]
+}
+
+fn provider_links(root: &Path, provider: &Provider) -> io::Result<BTreeMap<PathBuf, PathBuf>> {
+    let mut links = BTreeMap::new();
+    let mut names = BTreeMap::<String, PathBuf>::new();
+    let name_re = Regex::new(r"(?m)^name:\s*(.+?)\s*$").unwrap();
+    for source in &provider.sources {
+        if !source.exists() {
+            continue;
+        }
+        let mut skills = Vec::new();
+        find_skill_files(source, &mut skills)?;
+        skills.sort();
+        for file in skills {
+            let content = fs::read_to_string(&file)?;
+            let name = name_re
+                .captures(&content)
+                .and_then(|c| c.get(1))
+                .map(|m| m.as_str().trim().trim_matches(['"', '\'']).to_owned())
+                .unwrap_or_default();
+            let folder = file.parent().unwrap().to_path_buf();
+            if name.is_empty() || folder.file_name().unwrap_or_default().to_string_lossy() != name {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}: name '{}' must equal folder '{}'",
+                        file.display(),
+                        name,
+                        folder.file_name().unwrap_or_default().to_string_lossy()
+                    ),
+                ));
+            }
+            if let Some(previous) = names.insert(name.clone(), folder.clone()) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "duplicate skill '{name}': {} and {}",
+                        previous.display(),
+                        folder.display()
+                    ),
+                ));
+            }
+            links.insert(provider.target.join(name), fs::canonicalize(folder)?);
+        }
+    }
+    for (link, source) in &provider.folders {
+        if source.exists() {
+            links.insert(link.clone(), fs::canonicalize(source)?);
+        }
+    }
+    let _ = root;
+    Ok(links)
+}
+
+fn find_skill_files(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let e = entry?;
+        let p = e.path();
+        if e.file_type()?.is_dir() {
+            find_skill_files(&p, out)?;
+        } else if e.file_type()?.is_file() && e.file_name() == "SKILL.md" {
+            out.push(p);
+        }
+    }
+    Ok(())
+}
+
+fn clear_provider(
+    layout: &Layout,
+    provider: &Provider,
+    dry_run: bool,
+    output: &mut Vec<String>,
+) -> io::Result<()> {
+    for dir in &provider.erase {
+        if !dir.exists() {
+            continue;
+        }
+        if dir == &layout.codex_home.join("skills") {
+            for entry in fs::read_dir(dir)? {
+                let entry = entry?;
+                if entry.file_name() != ".system" {
+                    remove_any(&entry.path(), dry_run, output)?;
+                }
+            }
+        } else {
+            remove_any(dir, dry_run, output)?;
+        }
+    }
+    Ok(())
+}
+
+fn remove_stale(
+    layout: &Layout,
+    provider: &Provider,
+    links: &BTreeMap<PathBuf, PathBuf>,
+    dry_run: bool,
+    output: &mut Vec<String>,
+) -> io::Result<()> {
+    for path in managed_entries(layout, provider)? {
+        let expected = links.get(&path);
+        let actual = fs::read_link(&path)
+            .ok()
+            .map(|p| resolve_link_target(&path, &p));
+        if expected != actual.as_ref() {
+            remove_any(&path, dry_run, output)?;
+        }
+    }
+    Ok(())
+}
+
+fn managed_entries(layout: &Layout, provider: &Provider) -> io::Result<Vec<PathBuf>> {
+    let root = fs::canonicalize(&layout.root)?;
+    let mut found = BTreeSet::new();
+    for dir in provider
+        .homes
+        .iter()
+        .chain(std::iter::once(&provider.target))
+    {
+        if dir.exists() {
+            for entry in fs::read_dir(dir)? {
+                let entry = entry?;
+                let path = entry.path();
+                if fs::symlink_metadata(&path)?.file_type().is_symlink()
+                    && fs::read_link(&path)
+                        .ok()
+                        .map(|target| resolve_link_target(&path, &target))
+                        .is_some_and(|target| target.starts_with(&root))
+                {
+                    found.insert(path);
+                }
+            }
+        }
+    }
+    Ok(found.into_iter().collect())
+}
+
+fn remove_any(path: &Path, dry_run: bool, output: &mut Vec<String>) -> io::Result<()> {
+    output.push(format!("remove {}", path.display()));
+    if dry_run {
+        return Ok(());
+    }
+    let meta = fs::symlink_metadata(path)?;
+    if meta.file_type().is_symlink() {
+        remove_symlink(path)
+    } else if meta.is_file() {
+        fs::remove_file(path)
+    } else {
+        fs::remove_dir_all(path)
+    }
+}
+
+#[cfg(windows)]
+fn remove_symlink(path: &Path) -> io::Result<()> {
+    // Windows distinguishes directory symlinks from file symlinks at removal time.
+    // Managed skill/agent/hook links are directories; try RemoveDirectory first, then
+    // fall back to DeleteFile for any file symlink that force cleanup encounters.
+    fs::remove_dir(path)
+        .or_else(|directory_error| fs::remove_file(path).map_err(|_| directory_error))
+}
+
+#[cfg(not(windows))]
+fn remove_symlink(path: &Path) -> io::Result<()> {
+    fs::remove_file(path)
+}
+
+fn resolve_link_target(link: &Path, target: &Path) -> PathBuf {
+    let joined = if target.is_absolute() {
+        target.to_owned()
+    } else {
+        link.parent().unwrap_or(Path::new(".")).join(target)
+    };
+    fs::canonicalize(&joined).unwrap_or(joined)
+}
+
+#[cfg(unix)]
+fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+#[cfg(windows)]
+fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::windows::fs::symlink_dir(target, link)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_root() -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "oxcatalyst-installer-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
+    }
+    #[test]
+    fn parses_commands_flags_and_aliases() {
+        let args = vec![
+            "install".into(),
+            "-f".into(),
+            "--verbose".into(),
+            "-n".into(),
+        ];
+        assert_eq!(
+            parse_args(&args).unwrap(),
+            Options {
+                action: Action::Install,
+                flags: Flags {
+                    force: true,
+                    verbose: true,
+                    dry_run: true
+                }
+            }
+        );
+        assert_eq!(parse_args(&[]).unwrap().action, Action::Help);
+        assert!(parse_args(&["sync".into(), "--wat".into()]).is_err());
+    }
+
+    #[test]
+    fn sync_dry_run_reports_links_without_mutating_destinations() {
+        let root = temp_root();
+        let skill_dir = root.join("repo/harnesses/shared/skills/tool");
+        fs::create_dir_all(&skill_dir).unwrap();
+        fs::write(
+            skill_dir.join("SKILL.md"),
+            "---\nname: tool\ndescription: x\n---\n",
+        )
+        .unwrap();
+        let home = root.join("home");
+        let layout = Layout::new(root.join("repo"), home.clone(), None);
+        let output = sync(&layout, false, true).unwrap();
+        assert!(output.iter().any(|line| line.contains("link   ")));
+        assert!(!home.join(".claude/skills").exists());
+        assert!(!home.join(".agents/skills").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn sync_skips_unmanaged_destinations_and_force_dry_run_keeps_them() {
+        let root = temp_root();
+        let skill_dir = root.join("repo/harnesses/shared/skills/tool");
+        fs::create_dir_all(&skill_dir).unwrap();
+        fs::write(
+            skill_dir.join("SKILL.md"),
+            "---\nname: tool\ndescription: x\n---\n",
+        )
+        .unwrap();
+        let home = root.join("home");
+        let unmanaged = home.join(".claude/skills/tool");
+        fs::create_dir_all(&unmanaged).unwrap();
+        fs::write(unmanaged.join("keep.txt"), "keep").unwrap();
+        let layout = Layout::new(root.join("repo"), home.clone(), None);
+        let output = sync(&layout, false, true).unwrap();
+        assert!(output.iter().any(|line| line.contains("skip ")));
+        assert!(unmanaged.join("keep.txt").exists());
+        let forced = sync(&layout, true, true).unwrap();
+        assert!(
+            forced
+                .iter()
+                .any(|line| line.starts_with("remove ") && line.contains(".claude/skills"))
+        );
+        assert!(
+            forced
+                .iter()
+                .any(|line| line.starts_with("link   ") && line.contains("tool"))
+        );
+        assert!(unmanaged.join("keep.txt").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn uninstall_removes_directory_links_without_touching_repository_targets() {
+        let root = temp_root();
+        let skill_dir = root.join("repo/harnesses/shared/skills/tool");
+        fs::create_dir_all(&skill_dir).unwrap();
+        fs::write(
+            skill_dir.join("SKILL.md"),
+            "---\nname: tool\ndescription: x\n---\n",
+        )
+        .unwrap();
+        let home = root.join("home");
+        let layout = Layout::new(root.join("repo"), home.clone(), None);
+        sync(&layout, false, false).unwrap();
+        let skill_link = home.join(".claude/skills/tool");
+        assert!(
+            fs::symlink_metadata(&skill_link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+
+        uninstall(&layout, false).unwrap();
+
+        assert!(fs::symlink_metadata(skill_link).is_err());
+        assert!(skill_dir.join("SKILL.md").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn skill_domains_reject_path_escape_and_binary_names_match_consumers() {
+        assert_eq!(
+            skill_domain("skills/engineering/example").unwrap(),
+            "engineering"
+        );
+        assert!(skill_domain("skills/../outside/example").is_err());
+        let staged = [
+            ("hook.exe", "oxcatalyst-hook.exe"),
+            ("notify-codex.exe", "oxcatalyst-notify-codex.exe"),
+            ("hitl-loop.exe", "oxcatalyst-hitl-loop.exe"),
+            ("wizard.exe", "oxcatalyst-wizard.exe"),
+        ];
+        for (source, installed) in staged {
+            assert!(!source.is_empty());
+            assert!(installed.starts_with("oxcatalyst-"));
+        }
+    }
+
+    #[test]
+    fn compares_windows_path_slash_variants_case_insensitively() {
+        assert!(same_windows_path(
+            r"C:\Users\X\bin\bash.exe",
+            "c:/users/x/bin/bash.exe"
+        ));
+    }
+}

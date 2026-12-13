@@ -1,2 +1,5 @@
 node_modules/
 .claude/settings.local.json
+scripts/oxcatalyst.exe
+scripts/oxcatalyst-hitl-loop.exe
+scripts/oxcatalyst-wizard.exe

@@ -13,12 +13,14 @@ its final JSON argument. Both binaries fail open so a hook failure does not inte
 
 `hooks/inventory.yaml` remains the lifecycle registration inventory. `hooks/codex.hooks.json` is
 the Codex registration file. The Claude settings register the same Rust `hook` binary. On install,
-`scripts/oxcatalyst.ps1` builds both binaries and places them in the shared hooks directory, which
-Claude and Codex discover through the managed hook-directory symlinks.
+the Rust `oxcatalyst install` command builds the hook and notification binaries and places them in
+the shared hooks directory, which Claude and Codex discover through the managed hook-directory
+symlinks.
 
-The Bash rewrite and RTK integration are owned by Oxide. Claude Code and Codex Bash are configured
-to use Oxide's Bash; Oxide's Claude PreToolUse hook runs `rtk rewrite`. RTK's Codex notify and
-lifecycle hooks are separate from the Oxcatalyst hook inventory.
+The Bash rewrite and RTK integration are owned by Oxide. Install configures Claude's Bash to use
+Oxide; Codex uses it when the installed Codex CLI supports `windows.shell_path`. Oxide's Claude
+PreToolUse hook runs `rtk rewrite`. RTK's Codex notify and lifecycle hooks are separate from the
+Oxcatalyst hook inventory.
 
 ## Lifecycle hooks
 
