@@ -162,17 +162,42 @@ fn create_directory_symlink(source: &Path, target: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_root() -> PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
         std::env::temp_dir().join(format!(
-            "oxcatalyst-link-skills-{}-{}",
+            "oxcatalyst-link-skills-{}-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
         ))
+    }
+
+    #[test]
+    fn temp_roots_are_unique_when_parallel_tests_create_them_at_once() {
+        // Parallel test threads can read the clock in the same tick; the
+        // per-process counter must still keep every root distinct.
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    (0..500).map(|_| temp_root()).collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let roots: Vec<PathBuf> = handles
+            .into_iter()
+            .flat_map(|handle| handle.join().unwrap())
+            .collect();
+        let unique: std::collections::HashSet<&PathBuf> = roots.iter().collect();
+        assert_eq!(unique.len(), roots.len());
     }
 
     fn skill(root: &Path, relative: &str) {
