@@ -10,11 +10,11 @@ const OK_LINE: &str = "oxide: claude shell -> C:\\o\\bash.exe (ok)";
 const DRIFT_LINE: &str =
     "oxide: claude shell -> <no active release> (drift: path: user PATH order)";
 
+mod common;
+
 fn temp_home(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("oxcatalyst-claude-doctor-{name}-{nanos}"));
+    let suffix = common::unique_suffix();
+    let dir = std::env::temp_dir().join(format!("oxcatalyst-claude-doctor-{name}-{suffix}"));
     fs::create_dir_all(&dir).unwrap();
     dir
 }

@@ -1,19 +1,13 @@
 use oxcatalyst_hooks::compact_snapshot;
 
 use serde_json::{Value, json};
-use std::{
-    fs,
-    path::PathBuf,
-    process::Command,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{fs, path::PathBuf, process::Command};
+
+mod common;
 
 fn temp_dir(label: &str) -> PathBuf {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!("oxcatalyst-{label}-{}-{nonce}", std::process::id()))
+    let suffix = common::unique_suffix();
+    std::env::temp_dir().join(format!("oxcatalyst-{label}-{suffix}"))
 }
 
 #[test]

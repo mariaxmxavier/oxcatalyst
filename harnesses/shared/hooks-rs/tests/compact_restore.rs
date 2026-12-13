@@ -1,21 +1,13 @@
 use oxcatalyst_hooks::compact_restore;
 
 use serde_json::{Value, json};
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{fs, path::PathBuf};
+
+mod common;
 
 fn snapshot_root() -> PathBuf {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "oxcatalyst-compact-restore-{}-{nonce}",
-        std::process::id()
-    ))
+    let suffix = common::unique_suffix();
+    std::env::temp_dir().join(format!("oxcatalyst-compact-restore-{suffix}"))
 }
 
 #[test]

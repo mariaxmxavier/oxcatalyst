@@ -1,20 +1,12 @@
 use oxcatalyst_hooks::frontmatter;
 
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{fs, path::PathBuf};
+
+mod common;
 
 fn temp_root() -> PathBuf {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "oxcatalyst-frontmatter-{}-{nonce}",
-        std::process::id()
-    ))
+    let suffix = common::unique_suffix();
+    std::env::temp_dir().join(format!("oxcatalyst-frontmatter-{suffix}"))
 }
 
 fn write_skill(root: &std::path::Path, relative: &str, contents: &str) {

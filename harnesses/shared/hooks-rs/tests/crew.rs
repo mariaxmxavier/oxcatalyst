@@ -2,11 +2,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+mod common;
+
 fn temp_dir(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("oxcatalyst-crew-{name}-{nanos}"));
+    let suffix = common::unique_suffix();
+    let dir = std::env::temp_dir().join(format!("oxcatalyst-crew-{name}-{suffix}"));
     fs::create_dir_all(&dir).unwrap();
     dir
 }
