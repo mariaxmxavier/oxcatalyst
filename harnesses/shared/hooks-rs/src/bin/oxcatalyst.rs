@@ -75,6 +75,7 @@ fn main() -> ExitCode {
                 if options.flags.verbose
                     || options.flags.dry_run
                     || line.starts_with("skip ")
+                    || line.starts_with("herdr    restart ")
                     || line.starts_with("warning:")
                     || line.starts_with("tier ")
                     || line == "in sync"

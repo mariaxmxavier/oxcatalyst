@@ -95,6 +95,33 @@ pub fn install(bin: &str, paths: &Paths, dry_run: bool) -> io::Result<Vec<String
         .collect())
 }
 
+/// Registers the Zoetrope plugin folder with Herdr through `herdr plugin link`. The folder must
+/// hold `herdr-plugin.toml`. A dry run only lists the planned call.
+pub fn link_plugin(bin: &str, plugin_dir: &Path, dry_run: bool) -> io::Result<Vec<String>> {
+    let folder = plugin_dir.display().to_string();
+    if dry_run {
+        return Ok(vec![format!("herdr    plugin link {folder}")]);
+    }
+    if !plugin_dir.join("herdr-plugin.toml").is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("Zoetrope plugin manifest herdr-plugin.toml not found in {folder}"),
+        ));
+    }
+    let output = run(bin, &["plugin", "link", &folder]).map_err(|error| {
+        io::Error::other(format!(
+            "herdr plugin link {folder} did not run ({bin}): {error}"
+        ))
+    })?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!(
+            "herdr plugin link {folder} failed ({})",
+            exit_code(&output)
+        )));
+    }
+    Ok(vec![format!("herdr    zoetrope plugin linked ({folder})")])
+}
+
 /// Read-only check: Herdr's integration status and both config files against the declaration.
 /// An empty result means they agree.
 pub fn drift(bin: &str, paths: &Paths) -> Vec<String> {
