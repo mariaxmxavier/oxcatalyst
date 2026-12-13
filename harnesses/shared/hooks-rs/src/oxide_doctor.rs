@@ -92,7 +92,7 @@ pub fn with_message(result: Option<Value>, line: &str) -> Value {
     value
 }
 
-/// Kills the doctor and its children (it reads the user PATH through PowerShell on Windows).
+/// Kills the doctor and its children (on Windows it reads the user PATH through `pwsh` 7).
 fn kill_tree(child: &mut Child) {
     #[cfg(windows)]
     {
