@@ -6,6 +6,20 @@ use std::{env, path::PathBuf, process::ExitCode};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "__replace-pending") {
+        if args.len() != 3 {
+            eprintln!("invalid internal replacement arguments");
+            return ExitCode::from(2);
+        }
+        return match installer::replace_pending(&PathBuf::from(&args[1]), &PathBuf::from(&args[2]))
+        {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("installer replacement failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let options = match installer::parse_args(&args) {
         Ok(options) => options,
         Err(error) => {

@@ -5,6 +5,8 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
     path::{Path, PathBuf},
+    thread,
+    time::Duration,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -154,45 +156,45 @@ fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
     let mut drift = Vec::new();
     if !manifest.exists() {
         drift.push(format!("missing  {} (run install)", manifest.display()));
-        return Ok(drift);
-    }
-    let value: serde_json::Value = serde_json::from_slice(&fs::read(manifest)?)?;
-    let active = value
-        .pointer("/active/id")
-        .and_then(serde_json::Value::as_str);
-    if let Some(id) = active {
-        let bash = oxide_home.join("releases").join(id).join("bin/bash.exe");
-        let claude = user_environment("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_default();
-        if claude.is_empty() {
-            drift.push(format!(
-                "missing  CLAUDE_CODE_GIT_BASH_PATH (expected {})",
-                bash.display()
-            ));
-        } else if !same_windows_path(&claude, &bash.to_string_lossy()) {
-            drift.push(format!(
-                "mismatch CLAUDE_CODE_GIT_BASH_PATH = {claude} (expected {})",
-                bash.display()
-            ));
-        }
-        let codex_path =
-            codex_shell_path(&layout.codex_home.join("config.toml")).unwrap_or_default();
-        if codex_path.is_empty() {
-            drift.push(format!(
-                "missing  {} config.toml [windows] shell_path (expected {})",
-                layout.codex_home.display(),
-                bash.display()
-            ));
-        } else if !same_windows_path(&codex_path, &bash.to_string_lossy()) {
-            drift.push(format!(
-                "mismatch codex shell_path = {codex_path} (expected {})",
-                bash.display()
-            ));
-        }
     } else {
-        drift.push(format!(
-            "missing  {} active release (run install)",
-            oxide_home.join("install.json").display()
-        ));
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(manifest)?)?;
+        let active = value
+            .pointer("/active/id")
+            .and_then(serde_json::Value::as_str);
+        if let Some(id) = active {
+            let bash = oxide_home.join("releases").join(id).join("bin/bash.exe");
+            let claude = user_environment("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_default();
+            if claude.is_empty() {
+                drift.push(format!(
+                    "missing  CLAUDE_CODE_GIT_BASH_PATH (expected {})",
+                    bash.display()
+                ));
+            } else if !same_windows_path(&claude, &bash.to_string_lossy()) {
+                drift.push(format!(
+                    "mismatch CLAUDE_CODE_GIT_BASH_PATH = {claude} (expected {})",
+                    bash.display()
+                ));
+            }
+            let codex_path =
+                codex_shell_path(&layout.codex_home.join("config.toml")).unwrap_or_default();
+            if codex_path.is_empty() {
+                drift.push(format!(
+                    "missing  {} config.toml [windows] shell_path (expected {})",
+                    layout.codex_home.display(),
+                    bash.display()
+                ));
+            } else if !same_windows_path(&codex_path, &bash.to_string_lossy()) {
+                drift.push(format!(
+                    "mismatch codex shell_path = {codex_path} (expected {})",
+                    bash.display()
+                ));
+            }
+        } else {
+            drift.push(format!(
+                "missing  {} active release (run install)",
+                oxide_home.join("install.json").display()
+            ));
+        }
     }
     let rtk = std::env::var("OXIDE_RTK_PATH")
         .ok()
@@ -581,15 +583,48 @@ fn build_hook_binaries(root: &Path, verbose: bool, dry_run: bool) -> io::Result<
             .and_then(|path| fs::canonicalize(path).ok());
         let installed = fs::canonicalize(&cli_target).ok();
         if running.is_some() && running == installed {
-            output.push(
-                "installer already running from scripts/oxcatalyst.exe; replacement deferred"
-                    .into(),
-            );
+            #[cfg(windows)]
+            {
+                let pending = cli_target.with_file_name("oxcatalyst.exe.pending");
+                fs::copy(&cli, &pending)?;
+                let pending_arg = pending.to_string_lossy().into_owned();
+                let target_arg = cli_target.to_string_lossy().into_owned();
+                let mut helper = std::process::Command::new(&cli);
+                helper
+                    .args(["__replace-pending", &pending_arg, &target_arg])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null());
+                use std::os::windows::process::CommandExt;
+                if let Err(error) = helper.creation_flags(0x0000_0008 | 0x0800_0000).spawn() {
+                    let _ = fs::remove_file(&pending);
+                    return Err(error);
+                }
+                output.push("installer replacement scheduled after this process exits".into());
+            }
+            #[cfg(not(windows))]
+            fs::copy(&cli, &cli_target)?;
         } else {
             fs::copy(cli, cli_target)?;
         }
     }
     Ok(output)
+}
+
+pub fn replace_pending(pending: &Path, target: &Path) -> io::Result<()> {
+    let mut last_error = None;
+    for _ in 0..300 {
+        match fs::rename(pending, target) {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                last_error = Some(error);
+                thread::sleep(Duration::from_millis(100));
+            }
+        }
+    }
+    let error = last_error.unwrap_or_else(|| io::Error::other("installer replacement timed out"));
+    let _ = fs::remove_file(pending);
+    Err(error)
 }
 
 fn run_oxide_install(repo: &Path, flags: Flags) -> io::Result<()> {
@@ -748,15 +783,23 @@ fn configure_oxide(layout: &Layout, dry_run: bool, output: &mut Vec<String>) -> 
             }
         }
     }
-    invoke_oxide_configure(
-        &oxide_home,
-        "codex",
-        &bash,
-        &layout.codex_home,
-        dry_run,
-        output,
-    )?;
+    let codex_config = layout.codex_home.join("config.toml");
+    if codex_config_needs_update(&codex_config, &bash) {
+        invoke_oxide_configure(
+            &oxide_home,
+            "codex",
+            &bash,
+            &layout.codex_home,
+            dry_run,
+            output,
+        )?;
+    }
     Ok(())
+}
+
+fn codex_config_needs_update(config: &Path, bash: &Path) -> bool {
+    !codex_shell_path(config)
+        .is_some_and(|configured| same_windows_path(&configured, &bash.to_string_lossy()))
 }
 
 fn invoke_oxide_configure(
@@ -1188,5 +1231,48 @@ mod tests {
             r"C:\Users\X\bin\bash.exe",
             "c:/users/x/bin/bash.exe"
         ));
+    }
+
+    #[test]
+    fn replacement_helper_replaces_an_existing_cli_file() {
+        let root = temp_root();
+        fs::create_dir_all(&root).unwrap();
+        let pending = root.join("oxcatalyst.exe.pending");
+        let target = root.join("oxcatalyst.exe");
+        fs::write(&pending, "new").unwrap();
+        fs::write(&target, "old").unwrap();
+
+        replace_pending(&pending, &target).unwrap();
+
+        assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+        assert!(!pending.exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn codex_configuration_only_runs_when_shell_path_is_missing_or_different() {
+        let root = temp_root();
+        fs::create_dir_all(&root).unwrap();
+        let config = root.join("config.toml");
+        let bash = PathBuf::from(r"C:\oxide\bin\bash.exe");
+        fs::write(&config, "[windows]\nshell_path = 'C:/oxide/bin/bash.exe'\n").unwrap();
+        assert!(!codex_config_needs_update(&config, &bash));
+        fs::write(&config, "[windows]\nshell_path = 'C:/old/bin/bash.exe'\n").unwrap();
+        assert!(codex_config_needs_update(&config, &bash));
+        let missing = root.join("missing.toml");
+        assert!(codex_config_needs_update(&missing, &bash));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn drift_status_reports_rtk_and_guidance_when_oxide_is_missing() {
+        let root = temp_root();
+        let home = root.join("home");
+        fs::create_dir_all(&home).unwrap();
+        let layout = Layout::new(root.join("repo"), home.clone(), None);
+        let drift = oxide_drift(&layout).unwrap();
+        assert!(drift.iter().any(|line| line.contains("install.json")));
+        assert!(drift.iter().any(|line| line.contains("RTK.md")));
+        let _ = fs::remove_dir_all(root);
     }
 }
