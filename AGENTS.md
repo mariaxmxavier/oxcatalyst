@@ -2,6 +2,7 @@
 
 - Skills listed in `skills-lock.json` are upstream copies; never edit them by hand.
 - Update them only with `oxcatalyst update`, which places each skill in its upstream domain folder.
+- Skills with `sourceType: github` from another repo (for example `herdr`, pinned to a full commit of `herdrdev/herdr`) are fetched with `gh api` at that commit and checked against `computedHash`; to re-pin, set `computedHash` to `""` and run `oxcatalyst update`.
 - Deploy with `cargo run --manifest-path harnesses/shared/hooks-rs/Cargo.toml --bin oxcatalyst -- install` (then `oxcatalyst sync`); never copy skills into global folders.
 
 ## Shell (Oxide) and RTK
