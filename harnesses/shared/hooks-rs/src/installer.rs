@@ -1,5 +1,6 @@
 //! Command model and managed-link operations for the oxcatalyst installer CLI.
 
+use super::herdr;
 use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -173,6 +174,7 @@ pub fn status(layout: &Layout) -> io::Result<Vec<String>> {
         }
     }
     drift.extend(oxide_drift(layout)?);
+    drift.extend(herdr::drift(&herdr::bin(), &herdr_paths(layout)));
     Ok(drift)
 }
 
@@ -315,6 +317,7 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
     let mut output = build_hook_binaries(&layout.root, flags.verbose, flags.dry_run)?;
     add_user_path(&[layout.root.join("scripts")], flags.dry_run, &mut output)?;
     output.extend(sync(layout, flags.force, flags.dry_run)?);
+    output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), flags.dry_run)?);
     if flags.dry_run {
         // A real run compiles and runs oxide through cargo; dry-run only reports it.
         output.push(format!(
@@ -344,8 +347,36 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
                 status.code().unwrap_or(-1)
             )));
         }
-        let old_lock = read_skill_lock(&layout.root.join("skills-lock.json"))?;
-        let new_lock = read_skill_lock(&temp.join("skills-lock.json"))?;
+        let lock_path = layout.root.join("skills-lock.json");
+        let old_value = read_lock_value(&lock_path)?;
+        let old_lock = read_skill_lock(&lock_path)?;
+        let mut merged = read_lock_value(&temp.join("skills-lock.json"))?;
+        let mut new_lock = read_skill_lock(&temp.join("skills-lock.json"))?;
+        let mut sources: BTreeMap<String, PathBuf> = new_lock
+            .keys()
+            .map(|name| {
+                (
+                    name.clone(),
+                    temp.join(".agents").join("skills").join(name),
+                )
+            })
+            .collect();
+        for skill in pinned_skills(&old_value)? {
+            if new_lock.contains_key(&skill.name) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("pinned skill '{}' collides with an upstream skill", skill.name),
+                ));
+            }
+            let dir = temp.join("pinned").join(&skill.name);
+            let hash = stage_pinned_skill(&skill, &dir, fetch_pinned_skill)?;
+            if let Some(entry) = old_value.pointer(&format!("/skills/{}", skill.name)) {
+                merged["skills"][&skill.name] = entry.clone();
+            }
+            set_pinned_hash(&mut merged, &skill.name, &hash)?;
+            new_lock.insert(skill.name.clone(), skill.skill_path.clone());
+            sources.insert(skill.name.clone(), dir);
+        }
         let destination = layout.root.join("harnesses").join("shared").join("skills");
         let mut staged = Vec::new();
         for (name, path) in &new_lock {
@@ -356,7 +387,7 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
                     format!("invalid upstream skill name '{name}'"),
                 ));
             }
-            let source = temp.join(".agents").join("skills").join(name);
+            let source = sources[name].clone();
             if !source.is_dir() {
                 return Err(io::Error::new(
                     io::ErrorKind::NotFound,
@@ -394,14 +425,21 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
             }
             fs::rename(source, target)?;
         }
-        fs::copy(
-            temp.join("skills-lock.json"),
-            layout.root.join("skills-lock.json"),
-        )?;
+        write_lock_value(&lock_path, &merged)?;
         Ok(output)
     })();
     let _ = fs::remove_dir_all(temp);
-    result
+    let mut output = result?;
+    output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), false)?);
+    Ok(output)
+}
+
+/// Where Herdr writes the Claude and Codex entries that Oxcatalyst verifies.
+fn herdr_paths(layout: &Layout) -> herdr::Paths {
+    herdr::Paths {
+        claude_settings: layout.user_home.join(".claude").join("settings.json"),
+        codex_hooks: layout.codex_home.join("hooks.json"),
+    }
 }
 
 fn safe_component(value: &str) -> bool {
@@ -475,6 +513,152 @@ fn read_skill_lock(path: &Path) -> io::Result<BTreeMap<String, String>> {
             Ok((name.clone(), path.to_owned()))
         })
         .collect()
+}
+
+const UPSTREAM_SOURCE: &str = "mattpocock/skills";
+
+/// A skill pinned to one commit of a GitHub repository other than the npx upstream.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct PinnedSkill {
+    name: String,
+    source: String,
+    commit: String,
+    skill_path: String,
+    computed_hash: String,
+}
+
+fn read_lock_value(path: &Path) -> io::Result<serde_json::Value> {
+    serde_json::from_slice(&fs::read(path)?)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+fn write_lock_value(path: &Path, value: &serde_json::Value) -> io::Result<()> {
+    let mut text = serde_json::to_string_pretty(value)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    text.push('\n');
+    fs::write(path, text)
+}
+
+/// Lock entries that are GitHub-pinned from a source other than the npx upstream.
+fn pinned_skills(lock: &serde_json::Value) -> io::Result<Vec<PinnedSkill>> {
+    let skills = lock
+        .get("skills")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "skills-lock.json has no skills object",
+            )
+        })?;
+    let field = |entry: &serde_json::Value, key: &str| {
+        entry
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    Ok(skills
+        .iter()
+        .filter(|(_, entry)| {
+            entry.get("sourceType").and_then(serde_json::Value::as_str) == Some("github")
+                && entry.get("source").and_then(serde_json::Value::as_str) != Some(UPSTREAM_SOURCE)
+        })
+        .map(|(name, entry)| PinnedSkill {
+            name: name.clone(),
+            source: field(entry, "source"),
+            commit: field(entry, "commit"),
+            skill_path: field(entry, "skillPath"),
+            computed_hash: field(entry, "computedHash"),
+        })
+        .collect())
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Fetches the pinned skill file, checks it against the recorded hash when one is
+/// present, writes it to `dir/SKILL.md`, and returns its SHA-256 hex digest.
+fn stage_pinned_skill(
+    skill: &PinnedSkill,
+    dir: &Path,
+    fetch: impl FnOnce(&PinnedSkill) -> io::Result<Vec<u8>>,
+) -> io::Result<String> {
+    let invalid = |message: String| io::Error::new(io::ErrorKind::InvalidData, message);
+    let parts: Vec<&str> = skill.source.split('/').collect();
+    let owner_and_repo_ok = parts.len() == 2
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        });
+    if !owner_and_repo_ok {
+        return Err(invalid(format!(
+            "invalid pinned source '{}' for {}",
+            skill.source, skill.name
+        )));
+    }
+    if skill.commit.len() != 40 || !skill.commit.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(invalid(format!(
+            "pinned commit for {} must be a full 40-character SHA",
+            skill.name
+        )));
+    }
+    skill_domain(&skill.skill_path)?;
+    if !skill.skill_path.ends_with("/SKILL.md") {
+        return Err(invalid(format!(
+            "invalid skillPath {} for {}",
+            skill.skill_path, skill.name
+        )));
+    }
+    let bytes = fetch(skill)?;
+    let hash = sha256_hex(&bytes);
+    if !skill.computed_hash.is_empty() && skill.computed_hash != hash {
+        return Err(invalid(format!(
+            "pinned skill {} hash mismatch: lock has {}, fetched {hash}",
+            skill.name, skill.computed_hash
+        )));
+    }
+    fs::create_dir_all(dir)?;
+    fs::write(dir.join("SKILL.md"), &bytes)?;
+    Ok(hash)
+}
+
+fn set_pinned_hash(lock: &mut serde_json::Value, name: &str, hash: &str) -> io::Result<()> {
+    let entry = lock
+        .pointer_mut(&format!("/skills/{name}"))
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("skills-lock.json has no entry for {name}"),
+            )
+        })?;
+    entry["computedHash"] = serde_json::Value::String(hash.to_owned());
+    Ok(())
+}
+
+/// Downloads one file of a pinned upstream commit with the GitHub CLI.
+fn fetch_pinned_skill(skill: &PinnedSkill) -> io::Result<Vec<u8>> {
+    ensure_command("gh")?;
+    let endpoint = format!(
+        "repos/{}/contents/{}?ref={}",
+        skill.source, skill.skill_path, skill.commit
+    );
+    let output = std::process::Command::new("gh")
+        .args(["api", "-H", "Accept: application/vnd.github.raw", &endpoint])
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!(
+            "gh api {endpoint} failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(output.stdout)
 }
 
 fn skill_domain(path: &str) -> io::Result<&str> {
@@ -1333,5 +1517,87 @@ mod tests {
         assert!(output[0].starts_with("build cargo build --release --bins"));
         assert!(!root.join("harnesses").join("shared").join("hooks").exists());
         let _ = fs::remove_dir_all(root);
+    }
+
+    const HERDR_COMMIT: &str = "2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01";
+
+    fn lock_with_herdr(hash: &str) -> serde_json::Value {
+        serde_json::json!({
+            "skills": {
+                "ask-matt": {
+                    "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
+                    "computedHash": "e653ea2535f029528ffbc15f3380a530b860c330dcae274199b4132b2adcd877",
+                    "skillPath": "skills/engineering/ask-matt/SKILL.md",
+                    "source": "mattpocock/skills",
+                    "sourceType": "github"
+                },
+                "herdr": {
+                    "commit": HERDR_COMMIT,
+                    "computedHash": hash,
+                    "skillPath": "skills/herdr/SKILL.md",
+                    "source": "herdrdev/herdr",
+                    "sourceType": "github"
+                }
+            },
+            "version": 2
+        })
+    }
+
+    #[test]
+    fn pinned_skills_select_only_non_mattpocock_github_entries() {
+        let pinned = pinned_skills(&lock_with_herdr("")).unwrap();
+        assert_eq!(
+            pinned,
+            vec![PinnedSkill {
+                name: "herdr".into(),
+                source: "herdrdev/herdr".into(),
+                commit: HERDR_COMMIT.into(),
+                skill_path: "skills/herdr/SKILL.md".into(),
+                computed_hash: String::new(),
+            }]
+        );
+    }
+
+    #[test]
+    fn pinned_skill_stages_fetched_file_and_checks_recorded_hash() {
+        let skill = pinned_skills(&lock_with_herdr("")).unwrap().remove(0);
+        let dir = temp_root().join("herdr");
+        fs::create_dir_all(&dir).unwrap();
+        let body = b"---\nname: herdr\n---\n# Herdr\n";
+        let hash = stage_pinned_skill(&skill, &dir, |_| Ok(body.to_vec())).unwrap();
+        assert_eq!(hash, sha256_hex(body));
+        assert_eq!(fs::read(dir.join("SKILL.md")).unwrap(), body);
+
+        let recorded = pinned_skills(&lock_with_herdr(&hash)).unwrap().remove(0);
+        assert!(stage_pinned_skill(&recorded, &dir, |_| Ok(body.to_vec())).is_ok());
+        let tampered = stage_pinned_skill(&recorded, &dir, |_| Ok(b"changed".to_vec()));
+        assert_eq!(tampered.unwrap_err().kind(), io::ErrorKind::InvalidData);
+        let _ = fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    #[test]
+    fn pinned_skill_rejects_branch_refs_and_path_escapes() {
+        let mut skill = pinned_skills(&lock_with_herdr("")).unwrap().remove(0);
+        let dir = temp_root();
+        skill.commit = "master".into();
+        assert!(stage_pinned_skill(&skill, &dir, |_| Ok(Vec::new())).is_err());
+        skill.commit = HERDR_COMMIT.into();
+        skill.skill_path = "skills/../outside/SKILL.md".into();
+        assert!(stage_pinned_skill(&skill, &dir, |_| Ok(Vec::new())).is_err());
+        skill.skill_path = "skills/herdr/SKILL.md".into();
+        skill.source = "herdrdev/herdr/extra".into();
+        assert!(stage_pinned_skill(&skill, &dir, |_| Ok(Vec::new())).is_err());
+    }
+
+    #[test]
+    fn pinned_lock_entries_keep_commit_and_record_fetched_hash() {
+        let mut lock = lock_with_herdr("");
+        let hash = sha256_hex(b"body");
+        set_pinned_hash(&mut lock, "herdr", &hash).unwrap();
+        let entry = &lock["skills"]["herdr"];
+        assert_eq!(entry["commit"], HERDR_COMMIT);
+        assert_eq!(entry["computedHash"], hash.as_str());
+        assert_eq!(entry["source"], "herdrdev/herdr");
+        assert_eq!(lock["skills"]["ask-matt"]["source"], "mattpocock/skills");
     }
 }

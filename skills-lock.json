@@ -63,6 +63,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "herdr": {
+      "commit": "2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01",
+      "computedHash": "fbd9d502767f7dff29c211505a0bd9ba34e980ed4cc456247e2adc1642883984",
+      "skillPath": "skills/herdr/SKILL.md",
+      "source": "herdrdev/herdr",
+      "sourceType": "github"
+    },
     "implement": {
       "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
       "computedHash": "317f803d6c930c75f90f332c17fa841f6484b1b4e7b533c3a18bb04e4ce488bc",
