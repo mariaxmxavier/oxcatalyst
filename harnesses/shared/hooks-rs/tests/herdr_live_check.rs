@@ -1,0 +1,231 @@
+//! Seam 5 tests: the scripted live check, driven through its top-level command.
+//!
+//! The real check needs a running Herdr session and is run by hand. These tests
+//! replace Herdr and the Zoetrope plugin with stub executables named through
+//! `HERDR_BIN_PATH` and a `-Herdr`/`-ZoetropeBin` parameter, then check the calls
+//! the script makes, its environment, and its pass/fail output.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn temp_dir(name: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let dir = std::env::temp_dir().join(format!("oxcatalyst-live-check-{name}-{nanos}"));
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// The repository root (`harnesses/shared/hooks-rs/../../..`).
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn script() -> PathBuf {
+    repo_root().join("harnesses/herdr/live-check/herdr-live-check.ps1")
+}
+
+const CLAUDE_PANE_JSON: &str = r#"{"result":{"pane":{"pane_id":"w-claude","agent":"claude","agent_session":{"source":"hook","agent":"claude","kind":"id","value":"sess-claude-1"}},"type":"pane_info"}}"#;
+const CODEX_PANE_JSON: &str = r#"{"result":{"pane":{"pane_id":"w-codex","agent":"codex","agent_session":{"source":"hook","agent":"codex","kind":"id","value":"sess-codex-1"}},"type":"pane_info"}}"#;
+const AGENT_JSON: &str = r#"{"result":{"agent":{"name":"live-claude","status":"idle"},"type":"agent_info"}}"#;
+
+/// A stub `herdr` that logs every call and answers the calls the check makes from files
+/// in its own folder. `agent start` fails when `fail-start` exists.
+fn stub_herdr(dir: &Path) -> PathBuf {
+    let script = dir.join("herdr-stub.cmd");
+    fs::write(
+        &script,
+        concat!(
+            "@echo off\r\n",
+            "echo %*>>\"%~dp0calls.log\"\r\n",
+            "if \"%1\"==\"agent\" if \"%2\"==\"start\" if exist \"%~dp0fail-start\" exit /b 1\r\n",
+            "if \"%1\"==\"agent\" if \"%2\"==\"read\" type \"%~dp0read-%3.txt\"\r\n",
+            "if \"%1\"==\"agent\" if \"%2\"==\"get\" type \"%~dp0agent-get.json\"\r\n",
+            "if \"%1\"==\"pane\" if \"%2\"==\"get\" type \"%~dp0pane-get-%3.json\"\r\n",
+            "exit /b 0\r\n"
+        ),
+    )
+    .unwrap();
+    fs::write(dir.join("pane-get-w-claude.json"), CLAUDE_PANE_JSON).unwrap();
+    fs::write(dir.join("pane-get-w-codex.json"), CODEX_PANE_JSON).unwrap();
+    fs::write(dir.join("agent-get.json"), AGENT_JSON).unwrap();
+    fs::write(
+        dir.join("read-live-claude.txt"),
+        "bash> printf 'oxcatalyst-%s\\n' $((6*7)) && git status --short\nRTK: git status -> rtk git status\noxcatalyst-42\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("read-live-codex.txt"),
+        "bash> printf 'oxcatalyst-%s\\n' $((6*7)) && git status --short\nrtk: compressed\noxcatalyst-42\n",
+    )
+    .unwrap();
+    script
+}
+
+/// A stub Zoetrope plugin binary that logs its arguments and the focused-pane context it got.
+fn stub_zoetrope(dir: &Path) -> PathBuf {
+    let script = dir.join("zoetrope-stub.cmd");
+    fs::write(
+        &script,
+        concat!(
+            "@echo off\r\n",
+            "echo %*>>\"%~dp0plugin.log\"\r\n",
+            "echo %HERDR_PLUGIN_CONTEXT_JSON%>>\"%~dp0plugin.log\"\r\n",
+            "exit /b 0\r\n"
+        ),
+    )
+    .unwrap();
+    script
+}
+
+fn run_check(herdr: &Path, zoetrope: &Path, extra: &[&str]) -> Output {
+    Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(script())
+        .args(["-Herdr"])
+        .arg(herdr)
+        .args(["-ZoetropeBin"])
+        .arg(zoetrope)
+        .args(["-ClaudePane", "w-claude", "-CodexPane", "w-codex", "-SkipZoeProcessCheck"])
+        .args(extra)
+        .output()
+        .expect("powershell.exe should run")
+}
+
+fn text(output: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
+}
+
+fn calls(dir: &Path) -> String {
+    fs::read_to_string(dir.join("calls.log")).unwrap_or_default()
+}
+
+#[test]
+fn missing_pane_ids_fail_without_starting_any_agent() {
+    let dir = temp_dir("no-panes");
+    let herdr = stub_herdr(&dir);
+    let zoetrope = stub_zoetrope(&dir);
+
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(script())
+        .arg("-Herdr")
+        .arg(&herdr)
+        .arg("-ZoetropeBin")
+        .arg(&zoetrope)
+        .output()
+        .unwrap();
+
+    assert!(!output.status.success(), "{}", text(&output));
+    assert!(!calls(&dir).contains("agent start"), "no agent should start");
+}
+
+#[test]
+fn happy_path_starts_both_workers_checks_output_and_opens_zoe_for_the_focused_worker() {
+    let dir = temp_dir("happy");
+    let herdr = stub_herdr(&dir);
+    let zoetrope = stub_zoetrope(&dir);
+
+    let output = run_check(&herdr, &zoetrope, &[]);
+    let out = text(&output);
+    assert!(output.status.success(), "{out}");
+    assert!(out.contains("PASS"), "{out}");
+
+    let log = calls(&dir);
+    assert!(
+        log.contains("agent start live-claude --kind claude --pane w-claude"),
+        "{log}"
+    );
+    assert!(
+        log.contains("agent start live-codex --kind codex --pane w-codex"),
+        "{log}"
+    );
+    assert!(log.contains("agent prompt live-claude"), "{log}");
+    assert!(log.contains("agent prompt live-codex"), "{log}");
+    assert!(log.contains("pane get w-claude"), "{log}");
+    assert!(log.contains("pane get w-codex"), "{log}");
+
+    // The plugin pane is launched detached, so wait briefly for its stub to write the log.
+    let log_path = dir.join("plugin.log");
+    for _ in 0..50 {
+        if log_path.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let plugin = fs::read_to_string(log_path).unwrap();
+    assert!(plugin.contains("pane"), "zoetrope must run its pane entry: {plugin}");
+    assert!(
+        plugin.contains(r#""focused_pane_id":"w-claude""#),
+        "zoe must target the focused Claude worker: {plugin}"
+    );
+}
+
+#[test]
+fn agent_start_failure_stops_the_run_and_names_the_step() {
+    let dir = temp_dir("start-fail");
+    let herdr = stub_herdr(&dir);
+    let zoetrope = stub_zoetrope(&dir);
+    fs::write(dir.join("fail-start"), "").unwrap();
+
+    let output = run_check(&herdr, &zoetrope, &[]);
+    let out = text(&output);
+    assert!(!output.status.success(), "{out}");
+    assert!(out.contains("agent start"), "{out}");
+    assert!(!calls(&dir).contains("agent prompt"), "no prompt after a failed start");
+}
+
+#[test]
+fn non_json_herdr_output_fails_the_raw_json_check() {
+    let dir = temp_dir("not-json");
+    let herdr = stub_herdr(&dir);
+    let zoetrope = stub_zoetrope(&dir);
+    fs::write(dir.join("pane-get-w-claude.json"), "Herdr: wrapped text, not JSON").unwrap();
+
+    let output = run_check(&herdr, &zoetrope, &[]);
+    let out = text(&output);
+    assert!(!output.status.success(), "{out}");
+    assert!(out.to_lowercase().contains("raw json"), "{out}");
+}
+
+#[test]
+fn missing_rtk_compression_marker_fails_the_check() {
+    let dir = temp_dir("no-rtk");
+    let herdr = stub_herdr(&dir);
+    let zoetrope = stub_zoetrope(&dir);
+    fs::write(
+        dir.join("read-live-claude.txt"),
+        "bash> printf 'oxcatalyst-%s\\n' $((6*7)) && git status --short\noxcatalyst-42\n",
+    )
+    .unwrap();
+
+    let output = run_check(&herdr, &zoetrope, &[]);
+    let out = text(&output);
+    assert!(!output.status.success(), "{out}");
+    assert!(out.contains("RTK"), "{out}");
+}
+
+#[test]
+fn agent_flags_after_the_double_dash_reach_the_start_command() {
+    let dir = temp_dir("flags");
+    let herdr = stub_herdr(&dir);
+    let zoetrope = stub_zoetrope(&dir);
+
+    let output = run_check(
+        &herdr,
+        &zoetrope,
+        &["-ClaudeFlags", "--model haiku --effort medium"],
+    );
+    assert!(output.status.success(), "{}", text(&output));
+    let log = calls(&dir);
+    assert!(
+        log.contains("--pane w-claude -- --model haiku --effort medium"),
+        "{log}"
+    );
+}
