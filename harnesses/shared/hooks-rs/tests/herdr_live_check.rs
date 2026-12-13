@@ -10,10 +10,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn temp_dir(name: &str) -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("oxcatalyst-live-check-{name}-{nanos}"));
+    let dir = std::env::temp_dir().join(format!("oxcatalyst-live-check-{name}-{nanos}-{seq}"));
     fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -213,7 +215,8 @@ fn happy_path_starts_both_workers_checks_output_and_opens_zoe_for_the_focused_wo
 
     // The plugin pane is launched detached. Its stub writes the arguments line and then the
     // context line, so wait until the context line is present, not just until the file exists.
-    let plugin = wait_for_plugin_context(&dir.join("plugin.log"), r#""focused_pane_id":"w-claude""#);
+    let plugin =
+        wait_for_plugin_context(&dir.join("plugin.log"), r#""focused_pane_id":"w-claude""#);
     assert!(
         plugin.contains("pane"),
         "zoetrope must run its pane entry: {plugin}"

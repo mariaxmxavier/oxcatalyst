@@ -12,10 +12,12 @@ fn skill_text() -> String {
 }
 
 fn temp_crew(name: &str, toml: &str) -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("oxcatalyst-effort-{name}-{nanos}"));
+    let dir = std::env::temp_dir().join(format!("oxcatalyst-effort-{name}-{nanos}-{seq}"));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("crew.toml");
     fs::write(&path, toml).unwrap();
