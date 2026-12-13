@@ -173,10 +173,10 @@ fn herdr_raw(args: &[&str]) -> Result<String, String> {
         .output()
         .map_err(|e| format!("cannot run Herdr at {bin}: {e}"))?;
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    if let Ok(value) = serde_json::from_str::<Value>(stdout.trim()) {
-        if let Some(message) = value.pointer("/error/message").and_then(Value::as_str) {
-            return Err(format!("Herdr error: {message}"));
-        }
+    if let Ok(value) = serde_json::from_str::<Value>(stdout.trim())
+        && let Some(message) = value.pointer("/error/message").and_then(Value::as_str)
+    {
+        return Err(format!("Herdr error: {message}"));
     }
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
