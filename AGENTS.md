@@ -16,6 +16,7 @@
   - MCP server: `oxide-bash`, registered in Codex `config.toml` as `[mcp_servers.oxide-bash]` (`command = ~/.oxide/bin/oxide-shell.exe`, `args = ["mcp"]`, `tool_timeout_sec = 660`), exposes one `bash` tool.
 - Model guidance: pass shell `"bash"` (Oxide bash is first on PATH) or use the `oxide-bash` MCP tool.
 - Run `oxide-shell doctor codex [--fix]` to check the shim, the user PATH order, the MCP registration and stale Oxide `shell_path` values. The Codex SessionStart hook runs `--fix` and prints its line, so the wiring is re-checked after every Codex update.
+- Run `oxide-shell doctor claude [--fix]` to check Claude's Bash wiring (`CLAUDE_CODE_GIT_BASH_PATH` names the active Oxide release's `bash.exe`). The Claude SessionStart hook runs `--fix` and prints its line.
 - Codex's RTK PreToolUse hook runs the pinned executable named by `OXIDE_RTK_PATH`.
 - Agents read condensed output. When a hint asks, run `rtk recall <hash>`.
 - For raw output, use `rtk bypass <cmd>` or `RTK_DISABLED=1`.

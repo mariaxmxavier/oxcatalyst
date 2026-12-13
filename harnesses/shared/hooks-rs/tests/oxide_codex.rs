@@ -1,5 +1,7 @@
 #[path = "../src/oxide_codex.rs"]
 mod oxide_codex;
+#[path = "../src/oxide_doctor.rs"]
+mod oxide_doctor;
 
 use serde_json::json;
 use std::fs;
@@ -18,10 +20,10 @@ fn temp_home(name: &str) -> PathBuf {
 fn human_line_is_the_oxide_prefixed_line_of_stderr() {
     let stderr = "warning: something\n  oxide: codex shell -> C:\\o\\bash.exe via PATH shim + MCP oxide-bash (ok)\n";
     assert_eq!(
-        oxide_codex::human_line(stderr).as_deref(),
+        oxide_doctor::human_line(stderr).as_deref(),
         Some("oxide: codex shell -> C:\\o\\bash.exe via PATH shim + MCP oxide-bash (ok)")
     );
-    assert_eq!(oxide_codex::human_line("nothing here"), None);
+    assert_eq!(oxide_doctor::human_line("nothing here"), None);
 }
 
 #[test]
@@ -51,7 +53,7 @@ fn only_ok_or_fixed_lines_count_as_healthy() {
 fn shell_binary_lives_in_the_stable_oxide_bin_directory() {
     let home = PathBuf::from(r"C:\Users\tester");
     assert_eq!(
-        oxide_codex::shell_binary(&home),
+        oxide_doctor::shell_binary(&home),
         home.join(".oxide").join("bin").join("oxide-shell.exe")
     );
 }
