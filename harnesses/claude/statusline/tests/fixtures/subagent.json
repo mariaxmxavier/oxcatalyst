@@ -1,0 +1,33 @@
+{
+  "session_id": "parent-session",
+  "cwd": "/work/widgets",
+  "permission_mode": "default",
+  "columns": 120,
+  "tasks": [
+    {
+      "id": "task-a1",
+      "name": "reviewer",
+      "type": "local_agent",
+      "agentType": "code-reviewer",
+      "status": "running",
+      "description": "Review the diff",
+      "label": "Reading files",
+      "startTime": 1764399867000,
+      "model": "claude-sonnet-4-5",
+      "contextWindowSize": 200000,
+      "tokenCount": 30000,
+      "cwd": "/work/widgets"
+    },
+    {
+      "id": "task-b2",
+      "type": "local_agent",
+      "agentType": "Explore",
+      "status": "completed",
+      "description": "Find the config loader",
+      "startTime": 1764399955000,
+      "tokenCount": 0,
+      "cwd": "/work/widgets"
+    },
+    { "type": "local_agent", "agentType": "orphan", "status": "running" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "cwd": "/work/widgets",
+  "session_id": "4b1c0d55-0000-4000-8000-000000000003",
+  "model": { "id": "claude-haiku-4-5", "display_name": "Haiku 4.5" },
+  "workspace": { "current_dir": "/work/widgets", "project_dir": "/work/widgets", "added_dirs": [] },
+  "cost": { "total_cost_usd": 0.05, "total_duration_ms": 95000 },
+  "context_window": { "context_window_size": 200000, "used_percentage": 40, "remaining_percentage": 60 }
+}

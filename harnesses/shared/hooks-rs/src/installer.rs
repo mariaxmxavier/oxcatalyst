@@ -815,6 +815,7 @@ fn providers(layout: &Layout) -> [Provider; 2] {
                 home.join(".claude/skills"),
                 home.join(".claude/agents"),
                 home.join(".claude/hooks"),
+                home.join(".claude/statusline"),
             ],
             sources: vec![
                 root.join("harnesses/shared/skills"),
@@ -828,6 +829,10 @@ fn providers(layout: &Layout) -> [Provider; 2] {
                 (
                     home.join(".claude/hooks"),
                     root.join("harnesses/shared/hooks"),
+                ),
+                (
+                    home.join(".claude/statusline"),
+                    root.join("harnesses/claude/statusline"),
                 ),
             ],
         },

@@ -1,0 +1,16 @@
+{
+  "cwd": "/work/api",
+  "session_id": "9d0e7b22-0000-4000-8000-000000000002",
+  "model": { "id": "claude-sonnet-4-5-20250929", "display_name": "Sonnet 4.5" },
+  "workspace": { "current_dir": "/work/api", "project_dir": "/work/api", "added_dirs": [] },
+  "cost": { "total_cost_usd": 12.5, "total_duration_ms": 9000000 },
+  "context_window": {
+    "context_window_size": 200000,
+    "used_percentage": 93,
+    "remaining_percentage": 7
+  },
+  "rate_limits": {
+    "five_hour": { "used_percentage": 91, "resets_at": 1764402000 },
+    "seven_day": { "used_percentage": 60, "resets_at": 1764486000 }
+  }
+}

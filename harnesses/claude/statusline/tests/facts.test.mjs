@@ -1,0 +1,210 @@
+/**
+ * Facts adapter tests: git in a throwaway repository, RTK through an injected exec and a temp
+ * cache file, and the rule that gatherFacts never throws.
+ */
+import { test, describe, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gatherFacts } from "../facts.mjs";
+import { readGitFacts } from "../lib/git.mjs";
+import { parseGain, readRtkFacts, RTK_CACHE_TTL_MS } from "../lib/rtk.mjs";
+
+const GAIN = JSON.stringify({ summary: { total_saved: 241000, avg_savings_pct: 23.4, total_commands: 12 } });
+
+/** A fake exec: `handlers[file]` gives the stdout, or throws when it is an Error. Records calls. */
+function fakeExec(handlers) {
+  const calls = [];
+  const exec = async (file, args, options) => {
+    calls.push({ file, args, options });
+    const handler = handlers[file];
+    if (handler instanceof Error) throw handler;
+    if (typeof handler === "function") return handler(args, options);
+    if (handler === undefined) throw new Error(`no fake for ${file}`);
+    return handler;
+  };
+  return { exec, calls };
+}
+
+let scratch;
+let repo;
+
+function git(cwd, args) {
+  return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", windowsHide: true }).trim();
+}
+
+before(() => {
+  scratch = mkdtempSync(join(tmpdir(), "statusline-facts-"));
+  repo = join(scratch, "repo");
+  execFileSync("git", ["init", "-q", "-b", "main", repo], { windowsHide: true });
+  writeFileSync(join(repo, "a.txt"), "one\ntwo\n");
+  git(repo, ["add", "a.txt"]);
+  git(repo, ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "init"]);
+  writeFileSync(join(repo, "a.txt"), "one\nthree\nfour\n");
+  git(repo, ["remote", "add", "origin", "git@github.com:acme/widgets.git"]);
+});
+
+after(() => {
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+describe("readGitFacts", () => {
+  test("reads branch, origin URL and diff totals from a real repository", async () => {
+    const facts = await readGitFacts(repo, { timeoutMs: 5000 });
+    assert.deepEqual(facts, {
+      branch: "main",
+      remoteUrl: "git@github.com:acme/widgets.git",
+      diff: { added: 2, removed: 1 },
+    });
+  });
+
+  test("a folder outside any repository gives undefined", async () => {
+    const plain = join(scratch, "plain");
+    writeFileSync(join(scratch, "marker.txt"), "x");
+    const { exec } = fakeExec({ git: new Error("not a repository") });
+    assert.equal(await readGitFacts(plain, { exec }), undefined);
+  });
+
+  test("a detached HEAD falls back to the short sha", async () => {
+    const { exec } = fakeExec({
+      git: (args) => {
+        if (args.includes("branch")) return "\n";
+        if (args.includes("rev-parse")) return "abc1234\n";
+        if (args.includes("--numstat")) return "";
+        throw new Error("no remote");
+      },
+    });
+    const facts = await readGitFacts("/fake/repo", { exec });
+    assert.equal(facts.branch, "@abc1234");
+    assert.equal(facts.remoteUrl, undefined);
+    assert.deepEqual(facts.diff, { added: 0, removed: 0 });
+  });
+
+  test("git runs with optional locks off and prompts off", async () => {
+    const { exec, calls } = fakeExec({ git: "main\n" });
+    await readGitFacts("/fake/repo", { exec, timeoutMs: 300 });
+    assert.ok(calls.length > 0);
+    for (const call of calls) {
+      assert.equal(call.options.env.GIT_OPTIONAL_LOCKS, "0");
+      assert.equal(call.options.env.GIT_TERMINAL_PROMPT, "0");
+      assert.equal(call.options.timeout, 300);
+      assert.equal(call.args[0], "-C");
+      assert.equal(call.args[1], "/fake/repo");
+    }
+  });
+});
+
+describe("parseGain", () => {
+  test("reads total_saved and avg_savings_pct from the summary", () => {
+    assert.deepEqual(parseGain(GAIN), { saved: 241000, pct: 23.4 });
+  });
+
+  test("bad JSON, a missing summary or non-numeric fields give undefined", () => {
+    assert.equal(parseGain("not json"), undefined);
+    assert.equal(parseGain("{}"), undefined);
+    assert.equal(parseGain('{"summary":{"total_saved":"5","avg_savings_pct":1}}'), undefined);
+  });
+});
+
+describe("readRtkFacts", () => {
+  test("runs OXIDE_RTK_PATH with gain -f json and parses the result", async () => {
+    const cacheFile = join(scratch, "rtk-a.json");
+    const { exec, calls } = fakeExec({ "C:/oxide/rtk.exe": GAIN });
+    const rtk = await readRtkFacts({
+      env: { OXIDE_RTK_PATH: "C:/oxide/rtk.exe" },
+      exec,
+      cacheFile,
+      now: 1000,
+    });
+    assert.deepEqual(rtk, { saved: 241000, pct: 23.4 });
+    assert.equal(calls[0].file, "C:/oxide/rtk.exe");
+    assert.deepEqual(calls[0].args, ["gain", "-f", "json"]);
+    assert.ok(calls[0].options.timeout <= 800);
+  });
+
+  test("without OXIDE_RTK_PATH it falls back to rtk on PATH", async () => {
+    const { exec, calls } = fakeExec({ rtk: GAIN });
+    await readRtkFacts({ env: {}, exec, cacheFile: join(scratch, "rtk-b.json"), now: 1 });
+    assert.equal(calls[0].file, "rtk");
+  });
+
+  test("a success is cached for 60 seconds, then refreshed", async () => {
+    const cacheFile = join(scratch, "rtk-c.json");
+    const { exec, calls } = fakeExec({ rtk: GAIN });
+    const env = {};
+    await readRtkFacts({ env, exec, cacheFile, now: 10_000 });
+    await readRtkFacts({ env, exec, cacheFile, now: 10_000 + RTK_CACHE_TTL_MS - 1 });
+    assert.equal(calls.length, 1, "second call inside the TTL reads the cache");
+    const again = await readRtkFacts({ env, exec, cacheFile, now: 10_000 + RTK_CACHE_TTL_MS });
+    assert.equal(calls.length, 2, "after the TTL the executable runs again");
+    assert.deepEqual(again, { saved: 241000, pct: 23.4 });
+  });
+
+  test("a failure is cached too, so a missing RTK does not run every refresh", async () => {
+    const cacheFile = join(scratch, "rtk-d.json");
+    const { exec, calls } = fakeExec({ rtk: new Error("ENOENT") });
+    const first = await readRtkFacts({ env: {}, exec, cacheFile, now: 5000 });
+    const second = await readRtkFacts({ env: {}, exec, cacheFile, now: 6000 });
+    assert.equal(first, undefined);
+    assert.equal(second, undefined);
+    assert.equal(calls.length, 1);
+  });
+
+  test("a corrupt cache file is ignored", async () => {
+    const cacheFile = join(scratch, "rtk-e.json");
+    writeFileSync(cacheFile, "{broken");
+    const { exec, calls } = fakeExec({ rtk: GAIN });
+    const rtk = await readRtkFacts({ env: {}, exec, cacheFile, now: 1 });
+    assert.equal(calls.length, 1);
+    assert.deepEqual(rtk, { saved: 241000, pct: 23.4 });
+    assert.ok(existsSync(cacheFile));
+  });
+});
+
+describe("gatherFacts", () => {
+  test("returns git and rtk facts side by side", async () => {
+    const { exec } = fakeExec({
+      git: (args) => {
+        if (args.includes("branch")) return "dev\n";
+        if (args.includes("--numstat")) return "1\t0\tx.txt\n";
+        return "";
+      },
+      rtk: GAIN,
+    });
+    const facts = await gatherFacts("/fake/repo", {
+      timeoutMs: 500,
+      env: {},
+      exec,
+      cacheFile: join(scratch, "gather-a.json"),
+      now: 1,
+    });
+    assert.equal(facts.git.branch, "dev");
+    assert.deepEqual(facts.git.diff, { added: 1, removed: 0 });
+    assert.deepEqual(facts.rtk, { saved: 241000, pct: 23.4 });
+  });
+
+  test("every failing adapter becomes a missing fact", async () => {
+    const { exec } = fakeExec({ git: new Error("no git"), rtk: new Error("no rtk") });
+    const facts = await gatherFacts("/nowhere", { env: {}, exec, cacheFile: join(scratch, "gather-b.json"), now: 1 });
+    assert.deepEqual(facts, {});
+  });
+
+  test("an undefined cwd does not throw", async () => {
+    const { exec } = fakeExec({ rtk: new Error("no rtk") });
+    const facts = await gatherFacts(undefined, { env: {}, exec, cacheFile: join(scratch, "gather-c.json"), now: 1 });
+    assert.deepEqual(facts, {});
+  });
+
+  test("a real repository and a missing RTK give git facts only", async () => {
+    const facts = await gatherFacts(repo, {
+      timeoutMs: 5000,
+      env: { OXIDE_RTK_PATH: join(scratch, "no-such-rtk.exe") },
+      cacheFile: join(scratch, "gather-d.json"),
+      now: 1,
+    });
+    assert.equal(facts.git.branch, "main");
+    assert.equal(facts.rtk, undefined);
+  });
+});
