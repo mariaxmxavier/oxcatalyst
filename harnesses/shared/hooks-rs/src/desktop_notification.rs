@@ -54,15 +54,18 @@ pub fn send_notification(notification: Option<&Notification>) -> bool {
     let Some(notification) = notification else {
         return false;
     };
-    #[cfg(windows)]
-    {
-        return send_windows_toast(notification).is_ok();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = notification;
-        false
-    }
+    deliver(notification)
+}
+
+#[cfg(windows)]
+fn deliver(notification: &Notification) -> bool {
+    send_windows_toast(notification).is_ok()
+}
+
+#[cfg(not(windows))]
+fn deliver(notification: &Notification) -> bool {
+    let _ = notification;
+    false
 }
 
 #[cfg(windows)]

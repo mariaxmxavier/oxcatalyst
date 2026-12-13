@@ -1,7 +1,5 @@
-#[path = "../src/oxide_codex.rs"]
-mod oxide_codex;
-#[path = "../src/oxide_doctor.rs"]
-mod oxide_doctor;
+use oxcatalyst_hooks::oxide_codex;
+use oxcatalyst_hooks::oxide_doctor;
 
 use serde_json::json;
 use std::fs;

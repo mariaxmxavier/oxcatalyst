@@ -1,11 +1,6 @@
-#[path = "../crew.rs"]
-mod crew;
-#[path = "../herdr.rs"]
-mod herdr;
-#[path = "../herdr_crew.rs"]
-mod herdr_crew;
-#[path = "../installer.rs"]
-mod installer;
+use oxcatalyst_hooks::crew;
+use oxcatalyst_hooks::herdr_crew;
+use oxcatalyst_hooks::installer;
 
 use installer::{Action, Layout};
 use std::{

@@ -1,5 +1,4 @@
-#[path = "../src/python_docstrings.rs"]
-mod python_docstrings;
+use oxcatalyst_hooks::python_docstrings;
 
 use serde_json::json;
 use std::{

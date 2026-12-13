@@ -1,5 +1,4 @@
-#[path = "../src/harness_session_start.rs"]
-mod harness_session_start;
+use oxcatalyst_hooks::harness_session_start;
 
 use serde_json::{Value, json};
 

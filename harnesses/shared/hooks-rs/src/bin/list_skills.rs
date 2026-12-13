@@ -1,5 +1,4 @@
-#[path = "../list_skills.rs"]
-mod list_skills;
+use oxcatalyst_hooks::list_skills;
 
 use std::{env, path::PathBuf, process::ExitCode};
 

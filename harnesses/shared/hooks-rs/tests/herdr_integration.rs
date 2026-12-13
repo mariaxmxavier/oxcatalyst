@@ -1,5 +1,4 @@
-#[path = "../src/herdr.rs"]
-mod herdr;
+use oxcatalyst_hooks::herdr;
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -163,10 +163,10 @@ fn document_problem(path: &Path, needs_type: bool, needs_version: bool) -> Optio
     }
     let text = fs::read_to_string(path).ok()?;
     let block = frontmatter(&text);
-    if needs_type && !block.as_deref().is_some_and(has_type) {
+    if needs_type && !block.is_some_and(has_type) {
         return Some("no frontmatter with type".into());
     }
-    if needs_version && !block.as_deref().is_some_and(has_version) {
+    if needs_version && !block.is_some_and(has_version) {
         return Some("no okf_version in frontmatter".into());
     }
     None

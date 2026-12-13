@@ -12,7 +12,10 @@ use std::{
 };
 
 pub const PASS: &str = "python-format: no Python file reformatted";
-const TIMEOUT: Duration = Duration::from_secs(15);
+pub const TIMEOUT: Duration = Duration::from_secs(15);
+/// The formatter program and the arguments it runs with.
+pub const BLACK_COMMAND: &str = "black";
+pub const BLACK_ARGS: [&str; 1] = ["--quiet"];
 const MAX_CONTEXT: usize = 4_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,9 +171,9 @@ fn truncate_utf16(text: &str, units: usize) -> String {
 }
 
 fn run_black(file: &Path, cwd: &Path) -> Result<BlackResult, String> {
-    let mut command = Command::new("black");
+    let mut command = Command::new(BLACK_COMMAND);
     command
-        .args(["--quiet"])
+        .args(BLACK_ARGS)
         .arg(file)
         .current_dir(cwd)
         .stdin(Stdio::null())
@@ -205,9 +208,4 @@ fn run_black(file: &Path, cwd: &Path) -> Result<BlackResult, String> {
     };
     let stderr = String::from_utf8_lossy(&reader.join().unwrap_or_default()).into_owned();
     Ok(BlackResult { status, stderr })
-}
-
-#[cfg(test)]
-pub fn test_run_args() -> (&'static str, &'static str, u64) {
-    ("black", "--quiet", TIMEOUT.as_secs())
 }

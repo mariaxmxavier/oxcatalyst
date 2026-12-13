@@ -1,5 +1,4 @@
-#[path = "../src/compact_snapshot.rs"]
-mod compact_snapshot;
+use oxcatalyst_hooks::compact_snapshot;
 
 use serde_json::{Value, json};
 use std::{
@@ -39,7 +38,7 @@ fn captures_git_state_and_event_metadata_to_hashed_path() {
     });
 
     assert_eq!(compact_snapshot::check_in(&event, &state), None);
-    let digest = compact_snapshot::test_hash("session-1");
+    let digest = compact_snapshot::session_digest("session-1");
     let saved: Value =
         serde_json::from_slice(&fs::read(state.join(format!("{digest}.json"))).unwrap()).unwrap();
     assert_eq!(saved["session_id"], "session-1");
@@ -85,7 +84,7 @@ fn ignores_invalid_events_and_hashes_session_ids_instead_of_using_them_as_paths(
         state
             .join(format!(
                 "{}.json",
-                compact_snapshot::test_hash("../outside")
+                compact_snapshot::session_digest("../outside")
             ))
             .is_file()
     );

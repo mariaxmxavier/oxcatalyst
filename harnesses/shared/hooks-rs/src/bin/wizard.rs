@@ -1,5 +1,4 @@
-#[path = "../wizard.rs"]
-mod wizard;
+use oxcatalyst_hooks::wizard;
 use std::{env, path::PathBuf, process::ExitCode};
 fn main() -> ExitCode {
     let Some(path) = env::args_os().nth(1).map(PathBuf::from) else {

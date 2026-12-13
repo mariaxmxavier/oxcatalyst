@@ -1,5 +1,4 @@
-#[path = "../link_skills.rs"]
-mod link_skills;
+use oxcatalyst_hooks::link_skills;
 
 use std::{env, path::PathBuf, process::ExitCode};
 

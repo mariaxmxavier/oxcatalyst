@@ -1,5 +1,4 @@
-#[path = "../hitl_loop.rs"]
-mod hitl;
+use oxcatalyst_hooks::hitl_loop as hitl;
 use std::{env, path::PathBuf, process::ExitCode};
 
 fn main() -> ExitCode {

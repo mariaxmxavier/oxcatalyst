@@ -1,5 +1,4 @@
-#[path = "../frontmatter.rs"]
-mod frontmatter;
+use oxcatalyst_hooks::frontmatter;
 
 use std::{env, path::PathBuf, process::ExitCode};
 

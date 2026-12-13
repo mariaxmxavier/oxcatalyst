@@ -99,7 +99,7 @@ fn capture_inner(
             .unwrap_or(Value::Null),
     );
 
-    let target = directory.join(format!("{}.json", sha256_hex(session_id.as_bytes())));
+    let target = directory.join(format!("{}.json", session_digest(session_id)));
     let temp = directory.join(format!(
         "{}.{}.tmp",
         target.file_name().unwrap_or_default().to_string_lossy(),
@@ -185,15 +185,14 @@ fn cleanup(directory: &Path) {
         if path.extension().and_then(|x| x.to_str()) != Some("json") {
             continue;
         }
-        if let Ok(metadata) = fs::metadata(&path) {
-            if metadata
+        if let Ok(metadata) = fs::metadata(&path)
+            && metadata
                 .modified()
                 .ok()
                 .and_then(|mtime| SystemTime::now().duration_since(mtime).ok())
                 .is_some_and(|age| age > RETENTION)
-            {
-                let _ = fs::remove_file(path);
-            }
+        {
+            let _ = fs::remove_file(path);
         }
     }
 }
@@ -273,10 +272,10 @@ fn sha256_hex(input: &[u8]) -> String {
         0x1f83d9ab,
         0x5be0cd19,
     ];
-    for block in data.chunks_exact(64) {
+    for block in data.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for (i, b) in block.chunks_exact(4).take(16).enumerate() {
-            w[i] = u32::from_be_bytes(b.try_into().unwrap());
+        for (i, b) in block.as_chunks::<4>().0.iter().take(16).enumerate() {
+            w[i] = u32::from_be_bytes(*b);
         }
         for i in 16..64 {
             let x = w[i - 15];
@@ -311,7 +310,7 @@ fn sha256_hex(input: &[u8]) -> String {
     h.iter().map(|x| format!("{x:08x}")).collect()
 }
 
-#[cfg(test)]
-pub fn test_hash(session_id: &str) -> String {
+/// The digest that names a session's snapshot file.
+pub fn session_digest(session_id: &str) -> String {
     sha256_hex(session_id.as_bytes())
 }

@@ -1,5 +1,4 @@
-#[path = "../src/desktop_notification.rs"]
-mod desktop_notification;
+use oxcatalyst_hooks::desktop_notification;
 
 use desktop_notification::*;
 use serde_json::json;

@@ -149,10 +149,10 @@ pub fn run(w: &Wizard) -> Result<(), String> {
         for text in &stage.instructions {
             writeln!(out, "  • {text}").map_err(err)?;
         }
-        if let Some(question) = &stage.confirmation {
-            if !confirm(&stdin, &mut out, &mut line, question)? {
-                return Err(format!("stopped before stage: {}", stage.title));
-            }
+        if let Some(question) = &stage.confirmation
+            && !confirm(&stdin, &mut out, &mut line, question)?
+        {
+            return Err(format!("stopped before stage: {}", stage.title));
         }
         for capture in &stage.captures {
             let previous = read_env(&w.env_file, &capture.key).unwrap_or_default();
@@ -285,12 +285,11 @@ fn gh_set(key: &str, value: &str, secret: bool) -> bool {
     }
     match cmd.spawn() {
         Ok(mut child) => {
-            if secret {
-                if let Some(mut stdin) = child.stdin.take() {
-                    if stdin.write_all(value.as_bytes()).is_err() {
-                        return false;
-                    }
-                }
+            if secret
+                && let Some(mut stdin) = child.stdin.take()
+                && stdin.write_all(value.as_bytes()).is_err()
+            {
+                return false;
             }
             child.wait().is_ok_and(|s| s.success())
         }
@@ -304,7 +303,7 @@ fn read_env(path: &Path, key: &str) -> Option<String> {
         .filter_map(|line| line.split_once('='))
         .filter(|(k, _)| *k == key)
         .map(|(_, v)| v)
-        .last()?;
+        .next_back()?;
     if let Some(inner) = value.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')) {
         Some(inner.replace("'\\''", "'"))
     } else if let Some(inner) = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {

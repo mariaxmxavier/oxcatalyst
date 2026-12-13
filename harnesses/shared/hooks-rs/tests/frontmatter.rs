@@ -1,5 +1,4 @@
-#[path = "../src/frontmatter.rs"]
-mod frontmatter;
+use oxcatalyst_hooks::frontmatter;
 
 use std::{
     fs,

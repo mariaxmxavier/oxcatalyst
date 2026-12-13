@@ -76,11 +76,11 @@ fn snapshot_name(session_id: &str) -> Option<String> {
     if session_id.is_empty() || session_id.encode_utf16().count() > 512 {
         return None;
     }
-    Some(format!("{}.json", sha256_hex(session_id.as_bytes())))
+    Some(format!("{}.json", session_digest(session_id)))
 }
 
-#[cfg(test)]
-pub fn test_hash(session_id: &str) -> String {
+/// The digest that names a session's snapshot file.
+pub fn session_digest(session_id: &str) -> String {
     sha256_hex(session_id.as_bytes())
 }
 
@@ -116,10 +116,10 @@ fn sha256_hex(input: &[u8]) -> String {
         0x1f83d9ab,
         0x5be0cd19,
     ];
-    for chunk in data.chunks_exact(64) {
+    for chunk in data.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for (i, bytes) in chunk.chunks_exact(4).take(16).enumerate() {
-            w[i] = u32::from_be_bytes(bytes.try_into().unwrap());
+        for (i, bytes) in chunk.as_chunks::<4>().0.iter().take(16).enumerate() {
+            w[i] = u32::from_be_bytes(*bytes);
         }
         for i in 16..64 {
             let a = w[i - 15];

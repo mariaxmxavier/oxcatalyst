@@ -1,7 +1,5 @@
-#[path = "../src/codex_notification.rs"]
-mod codex_notification;
-#[path = "../src/desktop_notification.rs"]
-mod desktop_notification;
+use oxcatalyst_hooks::codex_notification;
+use oxcatalyst_hooks::desktop_notification;
 
 use codex_notification::*;
 use desktop_notification::Notification;

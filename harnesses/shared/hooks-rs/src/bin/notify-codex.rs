@@ -1,12 +1,9 @@
 //! Codex notify-program adapter; failures never interrupt Codex.
 
-#[path = "../codex_notification.rs"]
-mod codex_notification;
-#[path = "../desktop_notification.rs"]
-mod desktop_notification;
+use oxcatalyst_hooks::codex_notification;
 
 fn main() {
-    if let Some(argument) = std::env::args().last() {
+    if let Some(argument) = std::env::args().next_back() {
         codex_notification::notify_codex_argument(&argument);
     }
 }

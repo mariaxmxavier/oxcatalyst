@@ -71,6 +71,27 @@ pub fn run(spec: &Loop) -> Result<BTreeMap<String, String>, String> {
     Ok(captured)
 }
 
+pub fn validate(spec: &Loop) -> Result<(), String> {
+    if spec.steps.is_empty() {
+        return Err("loop must contain at least one step".into());
+    }
+    for step in &spec.steps {
+        if let Step::Capture { capture } = step
+            && (capture.key.trim().is_empty()
+                || !capture.key.chars().enumerate().all(|(i, c)| {
+                    if i == 0 {
+                        c == '_' || c.is_ascii_alphabetic()
+                    } else {
+                        c == '_' || c.is_ascii_alphanumeric()
+                    }
+                }))
+        {
+            return Err("invalid capture key".into());
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,26 +112,4 @@ mod tests {
         let result = validate(&spec);
         assert!(result.is_err());
     }
-}
-
-pub fn validate(spec: &Loop) -> Result<(), String> {
-    if spec.steps.is_empty() {
-        return Err("loop must contain at least one step".into());
-    }
-    for step in &spec.steps {
-        if let Step::Capture { capture } = step {
-            if capture.key.trim().is_empty()
-                || !capture.key.chars().enumerate().all(|(i, c)| {
-                    if i == 0 {
-                        c == '_' || c.is_ascii_alphabetic()
-                    } else {
-                        c == '_' || c.is_ascii_alphanumeric()
-                    }
-                })
-            {
-                return Err("invalid capture key".into());
-            }
-        }
-    }
-    Ok(())
 }

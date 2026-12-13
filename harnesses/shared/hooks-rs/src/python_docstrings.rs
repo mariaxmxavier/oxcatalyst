@@ -46,18 +46,17 @@ pub fn inspect_source(source: &str, path: &str) -> Vec<String> {
     let mut scopes = Vec::new();
     for (index, line) in lines.iter().enumerate() {
         let indent = indentation(line);
-        if let Some(caps) = defs.captures(line.trim_start()) {
-            if let (Some(kind), Some(name)) = (caps.get(1), caps.get(2)) {
-                if !name.as_str().starts_with('_') {
-                    scopes.push(Definition {
-                        kind: kind.as_str().to_owned(),
-                        name: name.as_str().to_owned(),
-                        line: index + 1,
-                        indent,
-                        signature: line.trim_start().to_owned(),
-                    });
-                }
-            }
+        if let Some(caps) = defs.captures(line.trim_start())
+            && let (Some(kind), Some(name)) = (caps.get(1), caps.get(2))
+            && !name.as_str().starts_with('_')
+        {
+            scopes.push(Definition {
+                kind: kind.as_str().to_owned(),
+                name: name.as_str().to_owned(),
+                line: index + 1,
+                indent,
+                signature: line.trim_start().to_owned(),
+            });
         }
     }
 
@@ -96,10 +95,10 @@ pub fn inspect_source(source: &str, path: &str) -> Vec<String> {
         } else {
             None
         };
-        if let Some(section) = required {
-            if !has_section_heading(&doc, section) {
-                findings.push(format!("{prefix}: missing {section} section"));
-            }
+        if let Some(section) = required
+            && !has_section_heading(&doc, section)
+        {
+            findings.push(format!("{prefix}: missing {section} section"));
         }
         if body
             .iter()
@@ -160,8 +159,7 @@ fn direct_docstring(lines: &[&str], def_line: usize, end: usize, indent: usize) 
 }
 
 fn multiline_string_doc(lines: &[&str], start: usize, text: &str) -> Option<String> {
-    let text = text
-        .trim_start_matches(|c: char| matches!(c, 'r' | 'R' | 'u' | 'U' | 'b' | 'B' | 'f' | 'F'));
+    let text = text.trim_start_matches(['r', 'R', 'u', 'U', 'b', 'B', 'f', 'F']);
     let quote = if text.starts_with("\"\"\"") {
         "\"\"\""
     } else if text.starts_with("'''") {
@@ -207,7 +205,7 @@ fn parameters(signature: &str) -> Vec<String> {
             continue;
         }
         if item == "/" {
-            positional_only.extend(positional.drain(..));
+            positional_only.append(&mut positional);
             continue;
         }
         if item == "*" {
@@ -234,15 +232,17 @@ fn parameters(signature: &str) -> Vec<String> {
     args.extend(positional);
     args.extend(keyword_only);
     args.retain(|arg| !arg.is_empty() && arg != "self" && arg != "cls");
-    if let Some(arg) = vararg {
-        if arg != "self" && arg != "cls" {
-            args.push(arg);
-        }
+    if let Some(arg) = vararg
+        && arg != "self"
+        && arg != "cls"
+    {
+        args.push(arg);
     }
-    if let Some(arg) = kwarg {
-        if arg != "self" && arg != "cls" {
-            args.push(arg);
-        }
+    if let Some(arg) = kwarg
+        && arg != "self"
+        && arg != "cls"
+    {
+        args.push(arg);
     }
     args
 }

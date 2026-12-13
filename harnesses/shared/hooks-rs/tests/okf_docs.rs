@@ -1,5 +1,4 @@
-#[path = "../src/okf_docs.rs"]
-mod okf_docs;
+use oxcatalyst_hooks::okf_docs;
 
 use serde_json::{Value, json};
 use std::{

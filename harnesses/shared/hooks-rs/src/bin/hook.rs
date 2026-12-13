@@ -6,26 +6,15 @@ use std::{
     path::PathBuf,
 };
 
-#[path = "../compact_restore.rs"]
-mod compact_restore;
-#[path = "../compact_snapshot.rs"]
-mod compact_snapshot;
-#[path = "../desktop_notification.rs"]
-mod desktop_notification;
-#[path = "../harness_session_start.rs"]
-mod harness_session_start;
-#[path = "../okf_docs.rs"]
-mod okf_docs;
-#[path = "../oxide_claude.rs"]
-mod oxide_claude;
-#[path = "../oxide_codex.rs"]
-mod oxide_codex;
-#[path = "../oxide_doctor.rs"]
-mod oxide_doctor;
-#[path = "../python_docstrings.rs"]
-mod python_docstrings;
-#[path = "../python_format.rs"]
-mod python_format;
+use oxcatalyst_hooks::compact_restore;
+use oxcatalyst_hooks::compact_snapshot;
+use oxcatalyst_hooks::desktop_notification;
+use oxcatalyst_hooks::harness_session_start;
+use oxcatalyst_hooks::okf_docs;
+use oxcatalyst_hooks::oxide_claude;
+use oxcatalyst_hooks::oxide_codex;
+use oxcatalyst_hooks::python_docstrings;
+use oxcatalyst_hooks::python_format;
 
 const BLOCK_EVENTS: &[&str] = &["PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop"];
 const CONTEXT_EVENTS: &[&str] = &[
@@ -107,14 +96,11 @@ fn respond(
         .and_then(|r| r.get("context"))
         .and_then(Value::as_str)
         .filter(|s| !s.trim().is_empty())
-    {
-        if (harness == "claude"
+        && ((harness == "claude"
             && ["SessionStart", "UserPromptSubmit", "PostToolUse"].contains(&name))
-            || (harness == "codex" && CONTEXT_EVENTS.contains(&name))
-        {
-            output["hookSpecificOutput"] =
-                json!({"hookEventName": name, "additionalContext": context});
-        }
+            || (harness == "codex" && CONTEXT_EVENTS.contains(&name)))
+    {
+        output["hookSpecificOutput"] = json!({"hookEventName": name, "additionalContext": context});
     }
     Some(output)
 }

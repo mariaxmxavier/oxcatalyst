@@ -1,4 +1,24 @@
 //! Rust implementations of the shared pre-tool-use guard hooks.
+pub mod codex_notification;
+pub mod compact_restore;
+pub mod compact_snapshot;
+pub mod crew;
+pub mod desktop_notification;
+pub mod frontmatter;
+pub mod harness_session_start;
+pub mod herdr;
+pub mod herdr_crew;
+pub mod hitl_loop;
+pub mod installer;
+pub mod link_skills;
+pub mod list_skills;
+pub mod okf_docs;
+pub mod oxide_claude;
+pub mod oxide_codex;
+pub mod oxide_doctor;
+pub mod python_docstrings;
+pub mod python_format;
+pub mod wizard;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::{

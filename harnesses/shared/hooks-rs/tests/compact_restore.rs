@@ -1,5 +1,4 @@
-#[path = "../src/compact_restore.rs"]
-mod compact_restore;
+use oxcatalyst_hooks::compact_restore;
 
 use serde_json::{Value, json};
 use std::{
@@ -27,7 +26,10 @@ fn returns_matching_snapshot_as_context() {
     let event = json!({"hook_event_name":"SessionStart","source":"compact","session_id":"session-1","cwd":"C:/work"});
     let snapshot = json!({"session_id":"session-1","cwd":"C:/work","files":["README.md"]});
     fs::write(
-        snapshots.join(format!("{}.json", compact_restore::test_hash("session-1"))),
+        snapshots.join(format!(
+            "{}.json",
+            compact_restore::session_digest("session-1")
+        )),
         serde_json::to_vec(&snapshot).unwrap(),
     )
     .unwrap();
@@ -63,7 +65,7 @@ fn returns_none_for_non_compact_or_mismatched_events() {
 #[test]
 fn snapshot_names_use_sha256() {
     assert_eq!(
-        compact_restore::test_hash("abc"),
+        compact_restore::session_digest("abc"),
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     );
 }

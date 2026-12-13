@@ -1,5 +1,4 @@
-#[path = "../src/python_format.rs"]
-mod python_format;
+use oxcatalyst_hooks::python_format;
 
 use serde_json::json;
 use std::{
@@ -85,6 +84,8 @@ fn reports_black_changes_and_syntax_errors_and_fails_open_on_runner_errors() {
         python_format::PASS,
         "python-format: no Python file reformatted"
     );
-    assert_eq!(python_format::test_run_args(), ("black", "--quiet", 15));
+    assert_eq!(python_format::BLACK_COMMAND, "black");
+    assert_eq!(python_format::BLACK_ARGS, ["--quiet"]);
+    assert_eq!(python_format::TIMEOUT.as_secs(), 15);
     let _ = fs::remove_dir_all(root);
 }
