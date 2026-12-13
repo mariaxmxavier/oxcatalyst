@@ -32,11 +32,11 @@ hooks:
     status: Checking for sleep loops
 
   - id: harness-session-start
-    description: Remind a new Codex session that oxcatalyst manage the agent configuration.
+    description: Remind a new Codex session that oxcatalyst manage the agent configuration, and re-check the Oxide Codex shell (PATH shim and MCP oxide-bash) after Codex updates.
     event: SessionStart
     matcher: { codex: startup|resume }
-    timeout: 3
-    status: Loading workstation guidance
+    timeout: 10
+    status: Checking Oxide Codex shell
 
   - id: okf-docs
     description: Block the end of a task until every file it wrote has an OKF document (okf-docs skill).

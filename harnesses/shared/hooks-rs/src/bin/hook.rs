@@ -14,6 +14,8 @@ mod compact_snapshot;
 mod desktop_notification;
 #[path = "../harness_session_start.rs"]
 mod harness_session_start;
+#[path = "../oxide_codex.rs"]
+mod oxide_codex;
 #[path = "../okf_docs.rs"]
 mod okf_docs;
 #[path = "../python_docstrings.rs"]
@@ -113,6 +115,13 @@ fn respond(
     Some(output)
 }
 
+fn home_dir() -> PathBuf {
+    env::var_os("USERPROFILE")
+        .or_else(|| env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_default()
+}
+
 fn run() -> Result<(), String> {
     let mut args = env::args().skip(1);
     let id = args.next().ok_or("missing hook id")?;
@@ -136,10 +145,15 @@ fn run() -> Result<(), String> {
         "uv-preference" | "npm-script-preference" | "no-poll-loops" => {
             (oxcatalyst_hooks::check(&id, &event, &cwd), None)
         }
-        "harness-session-start" => (
-            harness_session_start::check(&event),
-            Some(harness_session_start::PASS),
-        ),
+        "harness-session-start" => {
+            let result = harness_session_start::check(&event);
+            let result = if harness == "codex" && result.is_some() {
+                oxide_codex::augment(result, &home_dir())
+            } else {
+                result
+            };
+            (result, Some(harness_session_start::PASS))
+        }
         "compact-restore" => (
             compact_restore::check(&event, &harness),
             Some(compact_restore::PASS),

@@ -23,8 +23,8 @@
             "type": "command",
             "command": "\"${CODEX_HOME:-$HOME/.codex}/hooks/oxcatalyst-hook\" harness-session-start codex || true",
             "commandWindows": "cmd /c if defined CODEX_HOME (\"%CODEX_HOME%\\hooks\\oxcatalyst-hook.exe\" harness-session-start codex) else (\"%USERPROFILE%\\.codex\\hooks\\oxcatalyst-hook.exe\" harness-session-start codex)",
-            "timeout": 3,
-            "statusMessage": "Loading workstation guidance"
+            "timeout": 10,
+            "statusMessage": "Checking Oxide Codex shell"
           }
         ]
       },

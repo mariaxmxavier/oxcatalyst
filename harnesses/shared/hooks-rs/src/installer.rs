@@ -4,7 +4,7 @@ use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     thread,
     time::Duration,
 };
@@ -67,11 +67,37 @@ pub struct Layout {
 
 impl Layout {
     pub fn new(root: PathBuf, user_home: PathBuf, codex_home: Option<PathBuf>) -> Self {
+        let user_home = clean_path(&user_home);
         Self {
-            codex_home: codex_home.unwrap_or_else(|| user_home.join(".codex")),
-            root,
+            codex_home: clean_path(&codex_home.unwrap_or_else(|| user_home.join(".codex"))),
+            root: clean_path(&root),
             user_home,
         }
+    }
+}
+
+/// Lexically normalizes a path: drops `.` components and resolves `..` against
+/// preceding normal components. Mixed separators are unified by `Path::components`,
+/// and no filesystem access is performed (so no `\\?\` verbatim prefix is added).
+pub fn clean_path(path: &Path) -> PathBuf {
+    let mut cleaned = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => match cleaned.components().next_back() {
+                Some(Component::Normal(_)) => {
+                    cleaned.pop();
+                }
+                Some(Component::RootDir | Component::Prefix(_)) => {}
+                _ => cleaned.push(".."),
+            },
+            other => cleaned.push(other.as_os_str()),
+        }
+    }
+    if cleaned.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        cleaned
     }
 }
 
@@ -162,7 +188,7 @@ fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
             .pointer("/active/id")
             .and_then(serde_json::Value::as_str);
         if let Some(id) = active {
-            let bash = oxide_home.join("releases").join(id).join("bin/bash.exe");
+            let bash = oxide_home.join("releases").join(id).join("bin").join("bash.exe");
             let claude = user_environment("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_default();
             if claude.is_empty() {
                 drift.push(format!(
@@ -175,20 +201,7 @@ fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
                     bash.display()
                 ));
             }
-            let codex_path =
-                codex_shell_path(&layout.codex_home.join("config.toml")).unwrap_or_default();
-            if codex_path.is_empty() {
-                drift.push(format!(
-                    "missing  {} config.toml [windows] shell_path (expected {})",
-                    layout.codex_home.display(),
-                    bash.display()
-                ));
-            } else if !same_windows_path(&codex_path, &bash.to_string_lossy()) {
-                drift.push(format!(
-                    "mismatch codex shell_path = {codex_path} (expected {})",
-                    bash.display()
-                ));
-            }
+            drift.extend(codex_shell_drift(&oxide_home.join("bin").join("oxide-shell.exe")));
         } else {
             drift.push(format!(
                 "missing  {} active release (run install)",
@@ -207,7 +220,7 @@ fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
         }
         _ => (),
     }
-    let rtk_doc = layout.user_home.join(".claude/RTK.md");
+    let rtk_doc = layout.user_home.join(".claude").join("RTK.md");
     if !rtk_doc.exists() {
         drift.push(format!("missing  {}", rtk_doc.display()));
     }
@@ -230,37 +243,51 @@ fn user_environment(name: &str) -> Option<String> {
     }
 }
 
-fn codex_shell_path(file: &Path) -> Option<String> {
-    let text = fs::read_to_string(file).ok()?;
-    let mut in_windows = false;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_windows = line == "[windows]";
-            continue;
-        }
-        if !in_windows {
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        if key.trim() != "shell_path" {
-            continue;
-        }
-        let value = value.trim();
-        if value.starts_with('"') && value.ends_with('"') {
-            return Some(
-                value[1..value.len() - 1]
-                    .replace("\\\\", "\\")
-                    .replace("\\\"", "\""),
-            );
-        }
-        if value.starts_with('\'') && value.ends_with('\'') {
-            return Some(value[1..value.len() - 1].to_owned());
-        }
+/// Codex drift comes from `oxide-shell doctor codex` (read-only): the PATH shim, PATH order,
+/// the `oxide-bash` MCP registration, and stale Oxide-owned `[windows] shell_path` values.
+/// Stock Codex does not read `shell_path`, so its absence is never drift.
+fn codex_shell_drift(shell: &Path) -> Vec<String> {
+    if !shell.is_file() {
+        return vec![format!("missing  {} (run install)", shell.display())];
     }
-    None
+    let output = match std::process::Command::new(shell)
+        .args(["doctor", "codex", "--no-log"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => return vec![format!("missing  oxide doctor codex did not run: {error}")],
+    };
+    let Ok(report) = serde_json::from_slice::<serde_json::Value>(&output.stdout) else {
+        return vec!["mismatch oxide doctor codex printed no JSON report".into()];
+    };
+    let problems: Vec<String> = report
+        .get("checks")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|check| check.get("status").and_then(serde_json::Value::as_str) == Some("drift"))
+        .map(|check| {
+            format!(
+                "drift    oxide codex {}: {}",
+                check.get("id").and_then(serde_json::Value::as_str).unwrap_or("?"),
+                check.get("detail").and_then(serde_json::Value::as_str).unwrap_or("")
+            )
+        })
+        .collect();
+    if problems.is_empty() && !output.status.success() {
+        // Exit 1 is drift; any other failure (usage error, crash) is not a drift report.
+        return if output.status.code() == Some(1) {
+            vec!["drift    oxide codex: doctor reports drift (run install)".into()]
+        } else {
+            vec![format!(
+                "mismatch oxide doctor codex failed ({}; run install to refresh oxide-shell)",
+                output.status.code().map_or_else(|| "no exit code".into(), |c| format!("exit {c}"))
+            )]
+        };
+    }
+    problems
 }
 
 fn same_windows_path(left: &str, right: &str) -> bool {
@@ -288,7 +315,15 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
     let mut output = build_hook_binaries(&layout.root, flags.verbose, flags.dry_run)?;
     add_user_path(&[layout.root.join("scripts")], flags.dry_run, &mut output)?;
     output.extend(sync(layout, flags.force, flags.dry_run)?);
-    run_oxide_install(&oxide_repo, flags)?;
+    if flags.dry_run {
+        // A real run compiles and runs oxide through cargo; dry-run only reports it.
+        output.push(format!(
+            "build cargo run --release --locked -p oxide --manifest-path {} (dry-run: not run)",
+            oxide_repo.join("Cargo.toml").display()
+        ));
+    } else {
+        run_oxide_install(&oxide_repo, flags)?;
+    }
     configure_oxide(layout, flags.dry_run, &mut output)?;
     Ok(output)
 }
@@ -311,7 +346,7 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
         }
         let old_lock = read_skill_lock(&layout.root.join("skills-lock.json"))?;
         let new_lock = read_skill_lock(&temp.join("skills-lock.json"))?;
-        let destination = layout.root.join("harnesses/shared/skills");
+        let destination = layout.root.join("harnesses").join("shared").join("skills");
         let mut staged = Vec::new();
         for (name, path) in &new_lock {
             let domain = skill_domain(path)?.to_owned();
@@ -321,7 +356,7 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
                     format!("invalid upstream skill name '{name}'"),
                 ));
             }
-            let source = temp.join(".agents/skills").join(name);
+            let source = temp.join(".agents").join("skills").join(name);
             if !source.is_dir() {
                 return Err(io::Error::new(
                     io::ErrorKind::NotFound,
@@ -355,7 +390,7 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
             let target_domain = destination.join(domain);
             fs::create_dir_all(&target_domain)?;
             if verbose {
-                output.push(format!("add    {}/{}", target_domain.display(), name));
+                output.push(format!("add    {}", target_domain.join(name).display()));
             }
             fs::rename(source, target)?;
         }
@@ -472,7 +507,7 @@ fn skill_domain(path: &str) -> io::Result<&str> {
 fn oxide_repo(root: &Path) -> io::Result<PathBuf> {
     let path = std::env::var_os("OXIDE_REPO")
         .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("../oxide"));
+        .unwrap_or_else(|| root.join("..").join("oxide"));
     if !path.join("Cargo.toml").exists() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -507,31 +542,37 @@ fn ensure_command(name: &str) -> io::Result<()> {
 }
 
 fn build_hook_binaries(root: &Path, verbose: bool, dry_run: bool) -> io::Result<Vec<String>> {
-    let manifest = root.join("harnesses/shared/hooks-rs/Cargo.toml");
-    run_command(
-        "cargo",
-        &[
-            "build".into(),
-            "--manifest-path".into(),
-            manifest.as_os_str().to_owned(),
-            "--release".into(),
-            "--bins".into(),
-        ],
-        root,
-        verbose,
-    )?;
-    let source = root.join("harnesses/shared/hooks-rs/target/release");
-    let destination = root.join("harnesses/shared/hooks");
-    if !dry_run {
+    let hooks_rs = root.join("harnesses").join("shared").join("hooks-rs");
+    let manifest = hooks_rs.join("Cargo.toml");
+    let source = hooks_rs.join("target").join("release");
+    let destination = root.join("harnesses").join("shared").join("hooks");
+    let mut output = Vec::new();
+    if dry_run {
+        output.push(format!(
+            "build cargo build --release --bins --manifest-path {}",
+            manifest.display()
+        ));
+    } else {
+        run_command(
+            "cargo",
+            &[
+                "build".into(),
+                "--manifest-path".into(),
+                manifest.as_os_str().to_owned(),
+                "--release".into(),
+                "--bins".into(),
+            ],
+            root,
+            verbose,
+        )?;
         fs::create_dir_all(root.join("scripts"))?;
     }
-    let mut output = Vec::new();
     for (name, installed_name) in [
         ("hook", "oxcatalyst-hook.exe"),
         ("notify-codex", "oxcatalyst-notify-codex.exe"),
     ] {
         let binary = source.join(format!("{name}.exe"));
-        if !binary.exists() {
+        if !dry_run && !binary.exists() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!("Rust hook binary was not built: {}", binary.display()),
@@ -552,7 +593,7 @@ fn build_hook_binaries(root: &Path, verbose: bool, dry_run: bool) -> io::Result<
         ("wizard", "oxcatalyst-wizard.exe"),
     ] {
         let binary = source.join(format!("{name}.exe"));
-        if !binary.exists() {
+        if !dry_run && !binary.exists() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!("Rust utility binary was not built: {}", binary.display()),
@@ -569,7 +610,7 @@ fn build_hook_binaries(root: &Path, verbose: bool, dry_run: bool) -> io::Result<
         }
     }
     let cli = source.join("oxcatalyst.exe");
-    if !cli.exists() {
+    if !dry_run && !cli.exists() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
             format!("Rust installer binary was not built: {}", cli.display()),
@@ -767,14 +808,7 @@ fn configure_oxide(layout: &Layout, dry_run: bool, output: &mut Vec<String>) -> 
             .get_value("CLAUDE_CODE_GIT_BASH_PATH")
             .unwrap_or_default();
         if !configured.eq_ignore_ascii_case(&bash.to_string_lossy()) {
-            invoke_oxide_configure(
-                &oxide_home,
-                "claude",
-                &bash,
-                &layout.codex_home,
-                dry_run,
-                output,
-            )?;
+            invoke_oxide_configure(&oxide_home, "claude", &bash, dry_run, output)?;
             if !dry_run {
                 key.set_value(
                     "CLAUDE_CODE_GIT_BASH_PATH",
@@ -783,43 +817,48 @@ fn configure_oxide(layout: &Layout, dry_run: bool, output: &mut Vec<String>) -> 
             }
         }
     }
-    let codex_config = layout.codex_home.join("config.toml");
-    if codex_config_needs_update(&codex_config, &bash) {
-        invoke_oxide_configure(
-            &oxide_home,
-            "codex",
-            &bash,
-            &layout.codex_home,
-            dry_run,
-            output,
-        )?;
-    }
-    Ok(())
+    invoke_oxide_doctor(&oxide_home, dry_run, output)
 }
 
-fn codex_config_needs_update(config: &Path, bash: &Path) -> bool {
-    !codex_shell_path(config)
-        .is_some_and(|configured| same_windows_path(&configured, &bash.to_string_lossy()))
+/// Repairs the Codex wiring (PATH shim, PATH order, MCP registration) with `oxide-shell doctor
+/// codex --fix`. Stock Codex is left untouched: no fork and no `shell_path` write.
+fn invoke_oxide_doctor(oxide_home: &Path, dry_run: bool, output: &mut Vec<String>) -> io::Result<()> {
+    let shell = oxide_home.join("bin").join("oxide-shell.exe");
+    if !shell.is_file() {
+        output.push("oxide  oxide-shell missing; Codex shell wiring skipped".into());
+        return Ok(());
+    }
+    output.push("oxide  oxide-shell doctor codex --fix".into());
+    if dry_run {
+        return Ok(());
+    }
+    let args = vec![
+        "doctor".into(),
+        "codex".into(),
+        "--fix".into(),
+        "--no-log".into(),
+    ];
+    // Exit 1 means drift remains after the repair; report it and keep installing.
+    if let Err(error) = run_command(shell.to_string_lossy().as_ref(), &args, oxide_home, true) {
+        output.push(format!("oxide  doctor left drift: {error} (see oxide-shell doctor codex)"));
+    }
+    Ok(())
 }
 
 fn invoke_oxide_configure(
     oxide_home: &Path,
     agent: &str,
     bash: &Path,
-    codex_home: &Path,
     dry_run: bool,
     output: &mut Vec<String>,
 ) -> io::Result<()> {
-    let shell = oxide_home.join("bin/oxide-shell.exe");
+    let shell = oxide_home.join("bin").join("oxide-shell.exe");
     let mut args = vec![
         "configure".into(),
         agent.into(),
         "--shell".into(),
         bash.as_os_str().to_owned(),
     ];
-    if agent == "codex" {
-        args.extend(["--codex-home".into(), codex_home.as_os_str().to_owned()]);
-    }
     if dry_run {
         args.push("--dry-run".into());
     }
@@ -852,55 +891,55 @@ fn providers(layout: &Layout) -> [Provider; 2] {
     [
         Provider {
             name: "claude",
-            target: home.join(".claude/skills"),
+            target: home.join(".claude").join("skills"),
             homes: vec![home.join(".claude")],
             erase: vec![
-                home.join(".claude/skills"),
-                home.join(".claude/agents"),
-                home.join(".claude/hooks"),
-                home.join(".claude/statusline"),
+                home.join(".claude").join("skills"),
+                home.join(".claude").join("agents"),
+                home.join(".claude").join("hooks"),
+                home.join(".claude").join("statusline"),
             ],
             sources: vec![
-                root.join("harnesses/shared/skills"),
-                root.join("harnesses/claude/skills"),
+                root.join("harnesses").join("shared").join("skills"),
+                root.join("harnesses").join("claude").join("skills"),
             ],
             folders: vec![
                 (
-                    home.join(".claude/agents"),
-                    root.join("harnesses/claude/agents"),
+                    home.join(".claude").join("agents"),
+                    root.join("harnesses").join("claude").join("agents"),
                 ),
                 (
-                    home.join(".claude/hooks"),
-                    root.join("harnesses/shared/hooks"),
+                    home.join(".claude").join("hooks"),
+                    root.join("harnesses").join("shared").join("hooks"),
                 ),
                 (
-                    home.join(".claude/statusline"),
-                    root.join("harnesses/claude/statusline"),
+                    home.join(".claude").join("statusline"),
+                    root.join("harnesses").join("claude").join("statusline"),
                 ),
             ],
         },
         Provider {
             name: "codex",
-            target: home.join(".agents/skills"),
+            target: home.join(".agents").join("skills"),
             homes: vec![layout.codex_home.clone(), home.join(".agents")],
             erase: vec![
-                home.join(".agents/skills"),
+                home.join(".agents").join("skills"),
                 layout.codex_home.join("skills"),
                 layout.codex_home.join("agents"),
                 layout.codex_home.join("hooks"),
             ],
             sources: vec![
-                root.join("harnesses/shared/skills"),
-                root.join("harnesses/codex/skills"),
+                root.join("harnesses").join("shared").join("skills"),
+                root.join("harnesses").join("codex").join("skills"),
             ],
             folders: vec![
                 (
                     layout.codex_home.join("agents"),
-                    root.join("harnesses/codex/agents"),
+                    root.join("harnesses").join("codex").join("agents"),
                 ),
                 (
                     layout.codex_home.join("hooks"),
-                    root.join("harnesses/shared/hooks"),
+                    root.join("harnesses").join("shared").join("hooks"),
                 ),
             ],
         },
@@ -1129,7 +1168,7 @@ mod tests {
     #[test]
     fn sync_dry_run_reports_links_without_mutating_destinations() {
         let root = temp_root();
-        let skill_dir = root.join("repo/harnesses/shared/skills/tool");
+        let skill_dir = root.join("repo").join("harnesses").join("shared").join("skills").join("tool");
         fs::create_dir_all(&skill_dir).unwrap();
         fs::write(
             skill_dir.join("SKILL.md"),
@@ -1140,15 +1179,15 @@ mod tests {
         let layout = Layout::new(root.join("repo"), home.clone(), None);
         let output = sync(&layout, false, true).unwrap();
         assert!(output.iter().any(|line| line.contains("link   ")));
-        assert!(!home.join(".claude/skills").exists());
-        assert!(!home.join(".agents/skills").exists());
+        assert!(!home.join(".claude").join("skills").exists());
+        assert!(!home.join(".agents").join("skills").exists());
         let _ = fs::remove_dir_all(root);
     }
 
     #[test]
     fn sync_skips_unmanaged_destinations_and_force_dry_run_keeps_them() {
         let root = temp_root();
-        let skill_dir = root.join("repo/harnesses/shared/skills/tool");
+        let skill_dir = root.join("repo").join("harnesses").join("shared").join("skills").join("tool");
         fs::create_dir_all(&skill_dir).unwrap();
         fs::write(
             skill_dir.join("SKILL.md"),
@@ -1156,7 +1195,7 @@ mod tests {
         )
         .unwrap();
         let home = root.join("home");
-        let unmanaged = home.join(".claude/skills/tool");
+        let unmanaged = home.join(".claude").join("skills").join("tool");
         fs::create_dir_all(&unmanaged).unwrap();
         fs::write(unmanaged.join("keep.txt"), "keep").unwrap();
         let layout = Layout::new(root.join("repo"), home.clone(), None);
@@ -1167,7 +1206,10 @@ mod tests {
         assert!(
             forced
                 .iter()
-                .any(|line| line.starts_with("remove ") && line.contains(".claude/skills"))
+                .any(|line| {
+                    line.starts_with("remove ")
+                        && line.contains(&format!(".claude{}skills", std::path::MAIN_SEPARATOR))
+                })
         );
         assert!(
             forced
@@ -1181,7 +1223,7 @@ mod tests {
     #[test]
     fn uninstall_removes_directory_links_without_touching_repository_targets() {
         let root = temp_root();
-        let skill_dir = root.join("repo/harnesses/shared/skills/tool");
+        let skill_dir = root.join("repo").join("harnesses").join("shared").join("skills").join("tool");
         fs::create_dir_all(&skill_dir).unwrap();
         fs::write(
             skill_dir.join("SKILL.md"),
@@ -1191,7 +1233,7 @@ mod tests {
         let home = root.join("home");
         let layout = Layout::new(root.join("repo"), home.clone(), None);
         sync(&layout, false, false).unwrap();
-        let skill_link = home.join(".claude/skills/tool");
+        let skill_link = home.join(".claude").join("skills").join("tool");
         assert!(
             fs::symlink_metadata(&skill_link)
                 .unwrap()
@@ -1250,17 +1292,12 @@ mod tests {
     }
 
     #[test]
-    fn codex_configuration_only_runs_when_shell_path_is_missing_or_different() {
+    fn codex_drift_reports_missing_doctor_without_touching_shell_path() {
         let root = temp_root();
         fs::create_dir_all(&root).unwrap();
-        let config = root.join("config.toml");
-        let bash = PathBuf::from(r"C:\oxide\bin\bash.exe");
-        fs::write(&config, "[windows]\nshell_path = 'C:/oxide/bin/bash.exe'\n").unwrap();
-        assert!(!codex_config_needs_update(&config, &bash));
-        fs::write(&config, "[windows]\nshell_path = 'C:/old/bin/bash.exe'\n").unwrap();
-        assert!(codex_config_needs_update(&config, &bash));
-        let missing = root.join("missing.toml");
-        assert!(codex_config_needs_update(&missing, &bash));
+        let drift = codex_shell_drift(&root.join("oxide-shell.exe"));
+        assert_eq!(drift.len(), 1);
+        assert!(drift[0].starts_with("missing"), "{drift:?}");
         let _ = fs::remove_dir_all(root);
     }
 
@@ -1273,6 +1310,28 @@ mod tests {
         let drift = oxide_drift(&layout).unwrap();
         assert!(drift.iter().any(|line| line.contains("install.json")));
         assert!(drift.iter().any(|line| line.contains("RTK.md")));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn clean_path_resolves_parent_components() {
+        let base = PathBuf::from("base");
+        let dirty = base.join("hooks-rs").join("..").join("x").join(".");
+        assert_eq!(clean_path(&dirty), base.join("x"));
+        assert_eq!(
+            clean_path(Path::new("a/../../b")),
+            PathBuf::from("..").join("b")
+        );
+    }
+
+    #[test]
+    fn dry_run_build_does_not_invoke_cargo() {
+        let root = temp_root();
+        fs::create_dir_all(&root).unwrap();
+        let output = build_hook_binaries(&root, false, true).unwrap();
+        assert_eq!(output.len(), 6, "{output:?}");
+        assert!(output[0].starts_with("build cargo build --release --bins"));
+        assert!(!root.join("harnesses").join("shared").join("hooks").exists());
         let _ = fs::remove_dir_all(root);
     }
 }

@@ -18,8 +18,10 @@ the shared hooks directory, which Claude and Codex discover through the managed 
 symlinks.
 
 The Bash rewrite and RTK integration are owned by Oxide. Install configures Claude's Bash to use
-Oxide; Codex uses it when the installed Codex CLI supports `windows.shell_path`. Oxide's Claude
-PreToolUse hook runs `rtk rewrite`. RTK's Codex notify and lifecycle hooks are separate from the
+Oxide. Codex uses stock, latest Codex (no fork, no `windows.shell_path`): a PATH shim
+(`~/.oxide/bin/codex.exe`) and the `oxide-bash` MCP server provide Oxide Bash. The SessionStart
+hook re-checks that wiring with `oxide-shell doctor codex --fix`. Oxide's Claude PreToolUse hook
+runs `rtk rewrite`. RTK's Codex notify and lifecycle hooks are separate from the
 Oxcatalyst hook inventory.
 
 ## Lifecycle hooks

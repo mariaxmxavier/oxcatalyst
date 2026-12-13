@@ -9,7 +9,12 @@
 - Claude Code Bash uses Oxide's Bash, configured by `oxcatalyst install`.
 - Oxide's Claude PreToolUse hook runs the pinned RTK `rewrite` command and reports `RTK: <orig> -> <rewritten>` when it changes a command.
 - RTK is configured globally for Claude Code and Codex by Oxide; telemetry is enabled.
-- Codex's installed CLI must support `[windows] shell_path` before it can use Oxide Bash. The installed Codex 0.177.4 currently reports that setting as unsupported, so do not assume Codex uses Oxide Bash on this workstation.
+- Codex uses stock, latest Codex. There is no Codex fork and no `[windows] shell_path`; stock Codex keeps PowerShell as its default shell.
+- Codex runs Oxide Bash in two ways, both without patching Codex:
+  - PATH shim: `~/.oxide/bin/codex.exe` (built from the `oxide-codex` target of `oxide`'s `integrations/shell`) finds the real `codex` on PATH, puts the active Oxide release `bin` first, sets `OXIDE_CODEX_SHELL`, and runs real Codex. It prints one line on stderr: `oxide: codex shell -> <bash.exe> (PATH shim; MCP oxide-bash)` unless `OXIDE_QUIET=1`.
+  - MCP server: `oxide-bash`, registered in Codex `config.toml` as `[mcp_servers.oxide-bash]` (`command = ~/.oxide/bin/oxide-shell.exe`, `args = ["mcp"]`, `tool_timeout_sec = 660`), exposes one `bash` tool.
+- Model guidance: pass shell `"bash"` (Oxide bash is first on PATH) or use the `oxide-bash` MCP tool.
+- Run `oxide-shell doctor codex [--fix]` to check the shim, the user PATH order, the MCP registration and stale Oxide `shell_path` values. The Codex SessionStart hook runs `--fix` and prints its line, so the wiring is re-checked after every Codex update.
 - Codex's RTK PreToolUse hook runs the pinned executable named by `OXIDE_RTK_PATH`.
 - Agents read condensed output. When a hint asks, run `rtk recall <hash>`.
 - For raw output, use `rtk bypass <cmd>` or `RTK_DISABLED=1`.
