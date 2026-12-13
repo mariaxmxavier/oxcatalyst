@@ -1,5 +1,6 @@
 //! Command model and managed-link operations for the oxcatalyst installer CLI.
 
+use super::herdr;
 use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -173,6 +174,7 @@ pub fn status(layout: &Layout) -> io::Result<Vec<String>> {
         }
     }
     drift.extend(oxide_drift(layout)?);
+    drift.extend(herdr::drift(&herdr::bin(), &herdr_paths(layout)));
     Ok(drift)
 }
 
@@ -315,6 +317,7 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
     let mut output = build_hook_binaries(&layout.root, flags.verbose, flags.dry_run)?;
     add_user_path(&[layout.root.join("scripts")], flags.dry_run, &mut output)?;
     output.extend(sync(layout, flags.force, flags.dry_run)?);
+    output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), flags.dry_run)?);
     if flags.dry_run {
         // A real run compiles and runs oxide through cargo; dry-run only reports it.
         output.push(format!(
@@ -401,7 +404,17 @@ pub fn update_upstream(layout: &Layout, verbose: bool) -> io::Result<Vec<String>
         Ok(output)
     })();
     let _ = fs::remove_dir_all(temp);
-    result
+    let mut output = result?;
+    output.extend(herdr::install(&herdr::bin(), &herdr_paths(layout), false)?);
+    Ok(output)
+}
+
+/// Where Herdr writes the Claude and Codex entries that Oxcatalyst verifies.
+fn herdr_paths(layout: &Layout) -> herdr::Paths {
+    herdr::Paths {
+        claude_settings: layout.user_home.join(".claude").join("settings.json"),
+        codex_hooks: layout.codex_home.join("hooks.json"),
+    }
 }
 
 fn safe_component(value: &str) -> bool {

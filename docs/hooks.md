@@ -24,6 +24,16 @@ hook re-checks that wiring with `oxide-shell doctor codex --fix`. Oxide's Claude
 runs `rtk rewrite`. RTK's Codex notify and lifecycle hooks are separate from the
 Oxcatalyst hook inventory.
 
+## Herdr integration check
+
+`oxcatalyst install` and `oxcatalyst update` run Herdr's own integration installer for Claude and
+Codex (`herdr integration install <agent>`, binary from `HERDR_BIN_PATH` or `herdr` on PATH). They
+then compare Herdr's `herdr integration status` and the declared entries in Claude `settings.json`
+and Codex `hooks.json` (`src/herdr.rs`): a Herdr-tagged SessionStart entry per agent with the
+declared matcher, the declared integration version (Claude v11, Codex v10), and exactly one RTK
+hook entry per agent. Any mismatch fails the command. `oxcatalyst status` reports the same drift
+without installing. Herdr's hook scripts (`herdr-agent-state.*`) are gitignored in `hooks/`.
+
 ## Lifecycle hooks
 
 - PreToolUse: `uv-preference`, `npm-script-preference`, `no-poll-loops`.

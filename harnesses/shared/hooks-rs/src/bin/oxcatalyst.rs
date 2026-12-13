@@ -1,3 +1,5 @@
+#[path = "../herdr.rs"]
+mod herdr;
 #[path = "../installer.rs"]
 mod installer;
 
