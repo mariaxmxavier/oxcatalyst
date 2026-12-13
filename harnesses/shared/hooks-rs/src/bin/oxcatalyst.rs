@@ -1,3 +1,5 @@
+#[path = "../crew.rs"]
+mod crew;
 #[path = "../herdr.rs"]
 mod herdr;
 #[path = "../installer.rs"]
@@ -8,6 +10,18 @@ use std::{env, path::PathBuf, process::ExitCode};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "crew") {
+        return match crew::run(&args[1..]) {
+            Ok(line) => {
+                println!("{line}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::from(2)
+            }
+        };
+    }
     if args.first().is_some_and(|arg| arg == "__replace-pending") {
         if args.len() != 3 {
             eprintln!("invalid internal replacement arguments");
@@ -31,7 +45,7 @@ fn main() -> ExitCode {
     };
     if options.action == Action::Help {
         println!(
-            "oxcatalyst install|sync|uninstall|status|update [--force] [--verbose] [--dry-run]"
+            "oxcatalyst install|sync|uninstall|status|update [--force] [--verbose] [--dry-run]\noxcatalyst crew flags <role> --agent <claude|codex> [--config <path>]"
         );
         return ExitCode::SUCCESS;
     }
