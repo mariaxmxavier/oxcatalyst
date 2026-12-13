@@ -4,21 +4,31 @@
   Deploy OxCatalyst skills, agents and hooks globally for Claude Code and Codex through directory symlinks.
 
 .DESCRIPTION
-  oxcatalyst install   [--force] [--verbose] [--dry-run]   link every skill; add scripts/ to the user PATH
-  oxcatalyst sync      [--force] [--verbose] [--dry-run]   same links, without touching PATH
+  oxcatalyst install   [--force] [--verbose] [--dry-run]   link every skill; add scripts/ to the user PATH;
+                                                          run Oxide install and point Claude Code and Codex
+                                                          at its bash (OXIDE_REPO or ..\oxide, needs cargo)
+  oxcatalyst sync      [--force] [--verbose] [--dry-run]   same links, without touching PATH or Oxide
   oxcatalyst uninstall [--verbose] [--dry-run]             remove every managed link
-  oxcatalyst status                                        report drift; exit 1 when out of sync
+  oxcatalyst status                                        report link and Oxide drift; exit 1 when out of sync
   oxcatalyst update    [--verbose]                         refresh upstream skills (skills-lock.json)
 
   A managed entry is a symlink whose target lies inside this repository. Unmanaged entries are never
   touched, except with --force, which first erases the global skills, agents and hooks folders of
   Claude Code (~/.claude) and Codex (~/.codex, ~/.agents/skills). Codex's own ~/.codex/skills/.system
   is kept. Inspired by mattpocock/skills scripts/link-skills.sh (MIT).
+
+  Oxide (~/.oxide) owns the bash shell, its PATH entries and the Claude Code and Codex shell settings
+  (CLAUDE_CODE_GIT_BASH_PATH, Codex [windows] shell_path); its RTK and Bash rewrite hooks are installed
+  by Oxide, not by inventory.yaml.
 #>
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $SkillsRoot = Join-Path $Root 'harnesses'
 $UserHome = [Environment]::GetFolderPath('UserProfile')
+$OxideHome = Join-Path $UserHome '.oxide'
+$OxideBin = Join-Path $OxideHome 'bin'
+$OxideShell = Join-Path $OxideBin 'oxide-shell.exe'
+$CodexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $UserHome '.codex' }
 
 # Provider -> skill sources (shared first, then provider-specific) and global discovery directory.
 $Providers = [ordered]@{
@@ -145,12 +155,127 @@ function Get-Drift([string]$Provider) {
     Get-Stale $Provider $links | ForEach-Object { "stale   $($_.FullName)" }
 }
 
-function Add-UserPath {
-    $bin = Join-Path $Root 'scripts'
+function Add-UserPath([string[]]$Dirs) {
     $path = [Environment]::GetEnvironmentVariable('Path', 'User')
-    if (($path -split ';') -contains $bin) { return }
-    Write-Step "add $bin to user PATH"
-    if (-not $DryRun) { [Environment]::SetEnvironmentVariable('Path', "$path;$bin".TrimStart(';'), 'User') }
+    $entries = @($path -split ';' | Where-Object { $_ })
+    $added = @($Dirs | Where-Object { $entries -notcontains $_ })
+    foreach ($dir in $added) { Write-Step "add $dir to user PATH" }
+    if ($added.Count -and -not $DryRun) {
+        [Environment]::SetEnvironmentVariable('Path', (@($entries + $added) -join ';'), 'User')
+    }
+}
+
+# Oxide is built from its own repository (OXIDE_REPO, else the sibling ..\oxide); oxcatalyst only drives it.
+function Get-OxideRepo {
+    $repo = if ($env:OXIDE_REPO) { $env:OXIDE_REPO } else { Join-Path $Root '..\oxide' }
+    if (-not (Test-Path -LiteralPath (Join-Path $repo 'Cargo.toml'))) {
+        throw "oxide repository not found at '$repo' (set OXIDE_REPO to its path)"
+    }
+    (Resolve-Path -LiteralPath $repo).Path
+}
+
+function Invoke-OxideInstall([string]$Repo) {
+    $manifest = Join-Path $Repo 'Cargo.toml'
+    $cargoArgs = @('run', '--manifest-path', $manifest, '--release', '--locked', '-p', 'oxide', '--', 'install')
+    if ($Force) { $cargoArgs += '--force' }
+    if ($DryRun) { $cargoArgs += '--dry-run' }
+    if ($Verbose) { $cargoArgs += '--verbose' }
+    Write-Step "oxide  cargo $($cargoArgs -join ' ')"
+    Push-Location $Repo
+    try {
+        & cargo @cargoArgs
+        $oxideExitCode = $LASTEXITCODE
+    }
+    finally { Pop-Location }
+    if ($oxideExitCode) { throw "oxide install failed ($oxideExitCode)" }
+}
+
+# Build the native lifecycle and notify adapters and place them in the shared hooks folder. The
+# Claude and Codex hook-directory symlinks then resolve these files without a runtime Node install.
+function Install-HookBinaries {
+    $manifest = Join-Path $Root 'harnesses/shared/hooks-rs/Cargo.toml'
+    $buildArgs = @('build', '--manifest-path', $manifest, '--release', '--bins')
+    Write-Step "hooks  cargo $($buildArgs -join ' ')"
+    & cargo @buildArgs
+    if ($LASTEXITCODE) { throw "Rust hook build failed ($LASTEXITCODE)" }
+    $source = Join-Path $Root 'harnesses/shared/hooks-rs/target/release'
+    $destination = Join-Path $SkillsRoot 'shared/hooks'
+    foreach ($name in @('hook', 'notify-codex')) {
+        $binary = Join-Path $source "$name.exe"
+        if (-not (Test-Path -LiteralPath $binary)) { throw "Rust hook binary was not built: $binary" }
+        $target = Join-Path $destination "oxcatalyst-$name.exe"
+        Write-Step "hooks  install $target"
+        if (-not $DryRun) { Copy-Item -LiteralPath $binary -Destination $target -Force }
+    }
+}
+
+# Bin folder of the active Oxide release (install.json active.id), or nothing before Oxide is installed.
+function Get-OxideActiveBin {
+    $manifest = Join-Path $OxideHome 'install.json'
+    if (-not (Test-Path -LiteralPath $manifest)) { return }
+    $id = (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).active.id
+    if ($id) { Join-Path $OxideHome "releases\$id\bin" }
+}
+
+# Value of [windows] shell_path in the Codex config.toml, or nothing when absent.
+function Get-CodexShellPath {
+    $file = Join-Path $CodexHome 'config.toml'
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    $inWindows = $false
+    foreach ($line in Get-Content -LiteralPath $file) {
+        if ($line -match '^\s*\[') { $inWindows = $line -match '^\s*\[windows\]\s*$'; continue }
+        if ($inWindows -and $line -match '^\s*shell_path\s*=\s*(?:''([^'']*)''|"((?:[^"\\]|\\.)*)")\s*$') {
+            # Literal strings ('...') are verbatim; basic strings ("...") unescape \\ and \".
+            if ($Matches[1]) { return $Matches[1] }
+            return $Matches[2] -replace '\\(["\\])', '$1'
+        }
+    }
+}
+
+function Invoke-OxideConfigure([string]$Agent, [string]$Bash) {
+    $cmd = @('configure', $Agent, '--shell', $Bash)
+    if ($Agent -eq 'codex') { $cmd += @('--codex-home', $CodexHome) }
+    if ($DryRun) { $cmd += '--dry-run' }
+    Write-Step "oxide  oxide-shell $($cmd -join ' ')"
+    $out = & $OxideShell @cmd
+    if ($LASTEXITCODE) { throw "oxide-shell configure $Agent failed ($LASTEXITCODE): $($out -join ' ')" }
+    if ($Verbose) { Write-Host ($out -join ' ') }
+}
+
+# Put Oxide's bin folders on PATH and point Claude Code and Codex at the active release's bash.exe.
+function Set-OxidePaths {
+    $bin = Get-OxideActiveBin
+    if (-not $bin) {
+        if ($DryRun) { Write-Step 'oxide  no install.json yet; shell paths are set on a real install'; return }
+        throw "oxide install.json has no active release ($OxideHome\install.json)"
+    }
+    $bash = Join-Path $bin 'bash.exe'
+    # The active release and pinned RTK directory are owned by Oxide's environment step. The
+    # stable oxide-shell path is invoked directly by hooks and must not be re-added here.
+    Add-UserPath @($bin)
+    if ([Environment]::GetEnvironmentVariable('CLAUDE_CODE_GIT_BASH_PATH', 'User') -ine $bash) {
+        Invoke-OxideConfigure 'claude' $bash
+    }
+    if ((Get-CodexShellPath) -ine $bash) { Invoke-OxideConfigure 'codex' $bash }
+}
+
+function Get-OxideDrift {
+    $bin = Get-OxideActiveBin
+    if (-not $bin) { "missing  $OxideHome\install.json (run install)" }
+    else {
+        $bash = Join-Path $bin 'bash.exe'
+        $claudeBash = [Environment]::GetEnvironmentVariable('CLAUDE_CODE_GIT_BASH_PATH', 'User')
+        if (-not $claudeBash) { "missing  CLAUDE_CODE_GIT_BASH_PATH (expected $bash)" }
+        elseif ($claudeBash -ine $bash) { "mismatch CLAUDE_CODE_GIT_BASH_PATH = $claudeBash (expected $bash)" }
+        $codexBash = Get-CodexShellPath
+        if (-not $codexBash) { "missing  $CodexHome\config.toml [windows] shell_path (expected $bash)" }
+        elseif ($codexBash -ine $bash) { "mismatch codex shell_path = $codexBash (expected $bash)" }
+    }
+    $rtk = if ($env:OXIDE_RTK_PATH) { $env:OXIDE_RTK_PATH } else { [Environment]::GetEnvironmentVariable('OXIDE_RTK_PATH', 'User') }
+    if (-not $rtk) { 'missing  OXIDE_RTK_PATH' }
+    elseif (-not (Test-Path -LiteralPath $rtk)) { "missing  OXIDE_RTK_PATH file $rtk" }
+    $rtkDoc = Join-Path $UserHome '.claude/RTK.md'
+    if (-not (Test-Path -LiteralPath $rtkDoc)) { "missing  $rtkDoc" }
 }
 
 # Refresh upstream skills into their domain folders, as recorded by skills-lock.json.
@@ -185,11 +310,22 @@ function Update-Upstream {
 }
 
 switch ($Command) {
-    'install' { Add-UserPath; foreach ($k in $Providers.Keys) { Sync-Provider $k } }
+    'install' {
+        # Check Oxide prerequisites before --force erases anything; the Oxide step still runs after linking.
+        $oxideRepo = Get-OxideRepo
+        if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+            throw 'cargo not found on PATH; install Rust (rustup) to run oxide install'
+        }
+        Install-HookBinaries
+        Add-UserPath @(Join-Path $Root 'scripts')
+        foreach ($k in $Providers.Keys) { Sync-Provider $k }
+        Invoke-OxideInstall $oxideRepo
+        Set-OxidePaths
+    }
     'sync' { foreach ($k in $Providers.Keys) { Sync-Provider $k } }
     'uninstall' { foreach ($k in $Providers.Keys) { Get-Stale $k @{} | ForEach-Object { Remove-Entry $_.FullName } } }
     'status' {
-        $drift = foreach ($k in $Providers.Keys) { Get-Drift $k }
+        $drift = @(foreach ($k in $Providers.Keys) { Get-Drift $k }) + @(Get-OxideDrift)
         if ($drift) { $drift; exit 1 }
         Write-Host 'in sync'
     }

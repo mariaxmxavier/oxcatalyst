@@ -21,9 +21,14 @@ oxcatalyst update                                    # refresh upstream skills, 
 (plus `~/.agents/skills`, keeping Codex's `~/.codex/skills/.system`) before linking. Without it,
 only links pointing into this repository are created or removed.
 
-`scripts/link-skills.sh`, `list-skills.sh` and `check-frontmatter.mjs` (`npm run check`) are adapted
-from mattpocock/skills `scripts/` (MIT); `sync-plugin-version.mjs` is omitted because this repo
-publishes no Claude plugin.
+Rust maintenance utilities live in `harnesses/shared/hooks-rs`:
+
+```powershell
+cargo run --manifest-path harnesses/shared/hooks-rs/Cargo.toml --bin list_skills
+cargo run --manifest-path harnesses/shared/hooks-rs/Cargo.toml --bin check_frontmatter -- .
+```
+
+The skill discovery and linking behavior was adapted from mattpocock/skills `scripts/` (MIT).
 
 Upstream skills are Matt Pocock's (github.com/mattpocock/skills, MIT), refreshed weekly by
 `.github/workflows/skills-sync.yml`.

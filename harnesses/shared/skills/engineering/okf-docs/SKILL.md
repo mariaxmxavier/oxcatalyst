@@ -91,7 +91,7 @@ description: What the repository covers and when to use it.
 ## Boundary
 
 **Owns:** the OKF document shape this repository uses for created files and folders, and the
-`okf-docs` Stop check's expectations (`hooks/okf-docs.mjs`).
+`okf-docs` Stop check's expectations (`oxcatalyst-hook okf-docs`, Rust in `harnesses/shared/hooks-rs/src/okf_docs.rs`).
 
 **Does not own:** the OKF specification itself (see `references/format.md`), the hook registration
 (`harness-authoring`), and Knowledge Catalog upload, which is a separate `kcmd push` step.

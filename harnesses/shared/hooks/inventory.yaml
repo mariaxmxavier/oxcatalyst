@@ -1,18 +1,14 @@
 # Hook intent, one entry per hook. Single source for every harness registration.
 #
-# id         file name of the check in this folder (<id>.mjs, exports check(event)); adapters
-#            run only ids listed here, so helper modules beside the checks are never run as checks
+# id         Rust check id dispatched by harnesses/shared/hooks-rs/src/bin/hook.rs
 # event      hook event name, as the harness documents it
 # matcher    tool or source matcher per harness: { claude: ..., codex: ... }. Omit a harness to
 #            skip it there; "" matches everything (use "" for events that take no matcher)
 # timeout    seconds
 # status     status line shown while the hook runs
 #
-# A check returns null to allow, { deny, message } to block, or { context } to add model context.
-# Harness adapters translate that result into each harness's output format and fail open on errors.
-#
-# Renders: `bun run render:claude-settings` (settings.json "hooks") and `bun run render:codex-hooks`
-# (hooks/codex.hooks.json). Scaffold an entry with `bun run new hook <id> ...` (harness-authoring skill).
+# Rust checks return no result to allow, `{ deny, message }` to block, or `{ context }` to add model
+# context. The Rust adapter translates that result into the harness response and fails open on errors.
 hooks:
   - id: uv-preference
     description: Deny pip install/uninstall in a project that has a uv.lock.

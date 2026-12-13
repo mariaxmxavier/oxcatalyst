@@ -1,31 +1,33 @@
 ---
 type: reference
 title: Hooks
-description: Layout and interface of the shared Claude Code and Codex hooks.
-resource: harnesses/shared/hooks/
+description: Rust lifecycle hooks shared by Claude Code and Codex.
+resource: harnesses/shared/hooks-rs/
 ---
-# hooks
+# Hooks
 
-Interface: `run-claude.mjs <id>`, `run-codex.mjs <id>` and `notify-codex.mjs`, with every id declared in
-`inventory.yaml`. Implementation: one folder per hook at `<event>/<action>/<id>/hook.mjs`, found by
-`runtime/message.mjs` `hookUrl(id)`; shared helpers live in `runtime/`.
+Hook behavior, adapters, and notification delivery are implemented in Rust under
+`harnesses/shared/hooks-rs`. The `hook` binary accepts `<hook-id> <claude|codex>`, reads one event
+JSON document from stdin, and writes the harness response. `notify-codex` accepts Codex's event as
+its final JSON argument. Both binaries fail open so a hook failure does not interrupt the agent.
 
-* `run-claude.mjs` - Claude Code adapter.
-* `run-codex.mjs` - Codex adapter.
-* `notify-codex.mjs` - Codex notify program.
-* `notify-codex.config` - Codex notify configuration.
-* `inventory.yaml` - Hook ids, events, matchers and timeouts.
-* `codex.hooks.json` - Codex hook registrations.
-* `runtime` - Shared helpers (messages, notifications, edited files, compact state).
-* `pre-tool-use` - guard: uv-preference, npm-script-preference, no-poll-loops.
-* `post-tool-use` - format: python-format; lint: python-docstrings.
-* `session-start` - context: harness-session-start; restore: compact-restore.
-* `pre-compact` - snapshot: compact-snapshot.
-* `stop` - verify: okf-docs; notify: desktop-notify-stop.
-* `notification` - notify: desktop-notify.
+`hooks/inventory.yaml` remains the lifecycle registration inventory. `hooks/codex.hooks.json` is
+the Codex registration file. The Claude settings register the same Rust `hook` binary. On install,
+`scripts/oxcatalyst.ps1` builds both binaries and places them in the shared hooks directory, which
+Claude and Codex discover through the managed hook-directory symlinks.
 
-## Codex notify configuration
+The Bash rewrite and RTK integration are owned by Oxide. Claude Code and Codex Bash are configured
+to use Oxide's Bash; Oxide's Claude PreToolUse hook runs `rtk rewrite`. RTK's Codex notify and
+lifecycle hooks are separate from the Oxcatalyst hook inventory.
 
+## Lifecycle hooks
 
+- PreToolUse: `uv-preference`, `npm-script-preference`, `no-poll-loops`.
+- SessionStart: `harness-session-start`, `compact-restore`.
+- PostToolUse: `python-format`, `python-docstrings`.
+- Notification: `desktop-notify`.
+- PreCompact: `compact-snapshot`.
+- Stop: `okf-docs`, `desktop-notify-stop`.
 
-Portable Codex settings for the hook adapter folder.
+Focused behavior and response-contract tests live in `harnesses/shared/hooks-rs/tests` and run
+with `cargo test --manifest-path harnesses/shared/hooks-rs/Cargo.toml`.

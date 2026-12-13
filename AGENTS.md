@@ -4,6 +4,17 @@
 - Update them only with `oxcatalyst update`, which places each skill in its upstream domain folder.
 - Deploy with `scripts/oxcatalyst.ps1`; never copy skills into global folders.
 
+## Shell (Oxide) and RTK
+
+- Claude Code Bash uses Oxide's Bash, configured by `oxcatalyst install`.
+- Oxide's Claude PreToolUse hook runs the pinned RTK `rewrite` command and reports `RTK: <orig> -> <rewritten>` when it changes a command.
+- RTK is configured globally for Claude Code and Codex by Oxide; telemetry is enabled.
+- Codex's installed CLI must support `[windows] shell_path` before it can use Oxide Bash. The installed Codex 0.177.4 currently reports that setting as unsupported, so do not assume Codex uses Oxide Bash on this workstation.
+- Codex's RTK PreToolUse hook runs the pinned executable named by `OXIDE_RTK_PATH`.
+- Agents read condensed output. When a hint asks, run `rtk recall <hash>`.
+- For raw output, use `rtk bypass <cmd>` or `RTK_DISABLED=1`.
+- `rtk gain` reports savings.
+
 ## Agent skills
 
 ### Issue tracker
