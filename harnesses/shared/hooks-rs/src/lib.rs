@@ -69,15 +69,13 @@ fn runner_targets(command: &str) -> Vec<String> {
         let t = tokens[i];
         let start = if ["npx", "pnpx", "bunx"].contains(&t) {
             Some(i)
-        } else if t == "bun" && tokens.get(i + 1) == Some(&"x") {
-            Some(i + 1)
-        } else if ["pnpm", "yarn"].contains(&t)
-            && tokens
-                .get(i + 1)
-                .is_some_and(|x| ["dlx", "exec"].contains(x))
+        } else if (t == "bun" && tokens.get(i + 1) == Some(&"x"))
+            || (["pnpm", "yarn"].contains(&t)
+                && tokens
+                    .get(i + 1)
+                    .is_some_and(|x| ["dlx", "exec"].contains(x)))
+            || (t == "npm" && tokens.get(i + 1) == Some(&"exec"))
         {
-            Some(i + 1)
-        } else if t == "npm" && tokens.get(i + 1) == Some(&"exec") {
             Some(i + 1)
         } else {
             None
@@ -190,6 +188,7 @@ pub fn is_polling(src: &str) -> bool {
         return true;
     }
     let commands = tokenize_shell(src);
+    let assignment = Regex::new(r"^\w+=").unwrap();
     let mut pending = 0usize;
     let mut depth = 0usize;
     for words in commands {
@@ -218,7 +217,7 @@ pub fn is_polling(src: &str) -> bool {
                 "then", "else", "elif", "if", "{", "!", "time", "exec", "command",
             ]
             .contains(&word)
-                && !Regex::new(r"^\w+=").unwrap().is_match(word)
+                && !assignment.is_match(word)
             {
                 if word == "sleep" && depth > 0 {
                     return true;
@@ -253,6 +252,8 @@ fn tokenize_shell(src: &str) -> Vec<Vec<String>> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut chars = source.char_indices().peekable();
+    let heredoc_marker =
+        Regex::new(r#"^(-?)[ \t]*(?:'([^']+)'|"([^"]+)"|([^\s;&|()<>'"]+))"#).unwrap();
     let end_word = |word: &mut String, words: &mut Vec<String>| {
         if !word.is_empty() {
             words.push(std::mem::take(word));
@@ -278,10 +279,10 @@ fn tokenize_shell(src: &str) -> Vec<Vec<String>> {
             }
             word.push('\0');
         } else if c == '\\' {
-            if let Some((_, x)) = chars.next() {
-                if x != '\n' {
-                    word.push('\0');
-                }
+            if let Some((_, x)) = chars.next()
+                && x != '\n'
+            {
+                word.push('\0');
             }
         } else if c == '#' && word.is_empty() {
             while let Some((_, x)) = chars.next() {
@@ -293,17 +294,14 @@ fn tokenize_shell(src: &str) -> Vec<Vec<String>> {
             end_command(&mut word, &mut words, &mut commands);
         } else if c == '<' && source[idx..].starts_with("<<") && !source[idx..].starts_with("<<<") {
             let tail = &source[idx + 2..];
-            let re = Regex::new(r#"^(-?)[ \t]*(?:'([^']+)'|"([^"]+)"|([^\s;&|()<>'"]+))"#).unwrap();
-            if let Some(m) = re.captures(tail) {
+            if let Some(m) = heredoc_marker.captures(tail) {
                 for _ in 0..=m[0].len() {
                     chars.next();
                 }
             } else {
                 chars.next();
             }
-        } else if c == '\n' {
-            end_command(&mut word, &mut words, &mut commands);
-        } else if ";&|()`.".contains(c) {
+        } else if c == '\n' || ";&|()`.".contains(c) {
             end_command(&mut word, &mut words, &mut commands);
         } else if c == ' ' || c == '\t' || c == '\r' {
             end_word(&mut word, &mut words);
@@ -362,6 +360,7 @@ fn powershell_polling(src: &str) -> bool {
         .replace_all(src, |caps: &regex::Captures| " ".repeat(caps[0].len()))
         .into_owned();
     let loops = Regex::new(r"(?i)\b(?:while|for|foreach|do)\b").unwrap();
+    let sleep_command = Regex::new(r"(?i)(?:^|[;\n|&{}])\s*(?:start-sleep|sleep)\b").unwrap();
     for m in loops.find_iter(&masked) {
         let bytes = masked.as_bytes();
         let mut i = m.end();
@@ -391,10 +390,7 @@ fn powershell_polling(src: &str) -> bool {
             i += 1;
         }
         let end = if depth == 0 { i - 1 } else { bytes.len() };
-        if Regex::new(r"(?i)(?:^|[;\n|&{}])\s*(?:start-sleep|sleep)\b")
-            .unwrap()
-            .is_match(&masked[start..end])
-        {
+        if sleep_command.is_match(&masked[start..end]) {
             return true;
         }
     }
