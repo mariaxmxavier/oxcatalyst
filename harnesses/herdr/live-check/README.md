@@ -30,6 +30,8 @@ It prints one `ok` line per step and ends with `RESULT: PASS` or `RESULT: FAIL [
 
 ## Run it
 
+The script needs PowerShell 7 (`pwsh`) and declares `#Requires -Version 7.0`. Windows PowerShell 5.1 (`powershell.exe`) is not supported.
+
 ```powershell
 pwsh -File harnesses\herdr\live-check\herdr-live-check.ps1 -ClaudePane <claude-pane-id> -CodexPane <codex-pane-id>
 ```

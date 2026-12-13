@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 <#
 .SYNOPSIS
 Live check of the Herdr, Zoetrope and Oxide stack on a real native Windows Herdr session.

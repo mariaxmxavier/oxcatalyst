@@ -82,7 +82,7 @@ fn stub_zoetrope(dir: &Path) -> PathBuf {
 }
 
 fn run_check(herdr: &Path, zoetrope: &Path, extra: &[&str]) -> Output {
-    Command::new("powershell.exe")
+    Command::new("pwsh")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
         .arg(script())
         .args(["-Herdr"])
@@ -94,7 +94,7 @@ fn run_check(herdr: &Path, zoetrope: &Path, extra: &[&str]) -> Output {
         .args(["-ClaudePane", "w-claude", "-CodexPane", "w-codex", "-SkipZoeProcessCheck"])
         .args(extra)
         .output()
-        .expect("powershell.exe should run")
+        .expect("pwsh should run")
 }
 
 /// Writes the `rtk` stub next to the Herdr stub. Its `gain` report counts its own calls, so the
@@ -126,12 +126,19 @@ fn calls(dir: &Path) -> String {
 }
 
 #[test]
+fn script_requires_powershell_7_and_is_launched_with_pwsh() {
+    let source = fs::read_to_string(script()).unwrap();
+    let first_line = source.lines().next().unwrap_or_default().trim_end();
+    assert_eq!(first_line, "#Requires -Version 7.0", "{source}");
+}
+
+#[test]
 fn missing_pane_ids_fail_without_starting_any_agent() {
     let dir = temp_dir("no-panes");
     let herdr = stub_herdr(&dir);
     let zoetrope = stub_zoetrope(&dir);
 
-    let output = Command::new("powershell.exe")
+    let output = Command::new("pwsh")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
         .arg(script())
         .arg("-Herdr")
