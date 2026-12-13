@@ -81,10 +81,17 @@ fn stub_zoetrope(dir: &Path) -> PathBuf {
     script
 }
 
-fn run_check(herdr: &Path, zoetrope: &Path, extra: &[&str]) -> Output {
-    Command::new("pwsh")
+/// A `pwsh` 7 command that runs the live check script; callers add its parameters.
+fn live_check_command() -> Command {
+    let mut command = Command::new("pwsh");
+    command
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
-        .arg(script())
+        .arg(script());
+    command
+}
+
+fn run_check(herdr: &Path, zoetrope: &Path, extra: &[&str]) -> Output {
+    live_check_command()
         .args(["-Herdr"])
         .arg(herdr)
         .args(["-ZoetropeBin"])
@@ -138,9 +145,7 @@ fn missing_pane_ids_fail_without_starting_any_agent() {
     let herdr = stub_herdr(&dir);
     let zoetrope = stub_zoetrope(&dir);
 
-    let output = Command::new("pwsh")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
-        .arg(script())
+    let output = live_check_command()
         .arg("-Herdr")
         .arg(&herdr)
         .arg("-ZoetropeBin")
