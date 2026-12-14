@@ -128,7 +128,7 @@ fn stub_rtk(dir: &Path, constant: bool) {
         concat!(
             "@echo off\r\n",
             "echo %*>>\"%~dp0rtk-calls.log\"\r\n",
-            "for /f %%n in ('type \"%~dp0rtk-calls.log\" ^| find /c /v \"\"') do echo saved %%n tokens\r\n",
+            "for /f %%n in ('type \"%~dp0rtk-calls.log\" ^| %SystemRoot%\\System32\\find.exe /c /v \"\"') do echo saved %%n tokens\r\n",
             "exit /b 0\r\n"
         )
     };
