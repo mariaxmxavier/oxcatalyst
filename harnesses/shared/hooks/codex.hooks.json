@@ -8,7 +8,7 @@
           {
             "type": "command",
             "command": "\"${CODEX_HOME:-$HOME/.codex}/hooks/oxcatalyst-hook\" no-poll-loops codex || true",
-            "commandWindows": "cmd /c if defined CODEX_HOME (\"%CODEX_HOME%\\hooks\\oxcatalyst-hook.exe\" no-poll-loops codex) else (\"%USERPROFILE%\\.codex\\hooks\\oxcatalyst-hook.exe\" no-poll-loops codex)",
+            "commandWindows": "& $(if($env:CODEX_HOME){Join-Path $env:CODEX_HOME 'hooks\\oxcatalyst-hook.exe'}else{Join-Path $env:USERPROFILE '.codex\\hooks\\oxcatalyst-hook.exe'}) no-poll-loops codex",
             "timeout": 10,
             "statusMessage": "Checking for sleep loops"
           }
@@ -22,7 +22,7 @@
           {
             "type": "command",
             "command": "\"${CODEX_HOME:-$HOME/.codex}/hooks/oxcatalyst-hook\" harness-session-start codex || true",
-            "commandWindows": "cmd /c if defined CODEX_HOME (\"%CODEX_HOME%\\hooks\\oxcatalyst-hook.exe\" harness-session-start codex) else (\"%USERPROFILE%\\.codex\\hooks\\oxcatalyst-hook.exe\" harness-session-start codex)",
+            "commandWindows": "& $(if($env:CODEX_HOME){Join-Path $env:CODEX_HOME 'hooks\\oxcatalyst-hook.exe'}else{Join-Path $env:USERPROFILE '.codex\\hooks\\oxcatalyst-hook.exe'}) harness-session-start codex",
             "timeout": 10,
             "statusMessage": "Checking Oxide Codex shell"
           }
@@ -34,7 +34,7 @@
           {
             "type": "command",
             "command": "\"${CODEX_HOME:-$HOME/.codex}/hooks/oxcatalyst-hook\" compact-restore codex || true",
-            "commandWindows": "cmd /c if defined CODEX_HOME (\"%CODEX_HOME%\\hooks\\oxcatalyst-hook.exe\" compact-restore codex) else (\"%USERPROFILE%\\.codex\\hooks\\oxcatalyst-hook.exe\" compact-restore codex)",
+            "commandWindows": "& $(if($env:CODEX_HOME){Join-Path $env:CODEX_HOME 'hooks\\oxcatalyst-hook.exe'}else{Join-Path $env:USERPROFILE '.codex\\hooks\\oxcatalyst-hook.exe'}) compact-restore codex",
             "timeout": 5,
             "statusMessage": "Restoring compaction snapshot"
           }
@@ -48,14 +48,14 @@
           {
             "type": "command",
             "command": "\"${CODEX_HOME:-$HOME/.codex}/hooks/oxcatalyst-hook\" python-format codex || true",
-            "commandWindows": "cmd /c if defined CODEX_HOME (\"%CODEX_HOME%\\hooks\\oxcatalyst-hook.exe\" python-format codex) else (\"%USERPROFILE%\\.codex\\hooks\\oxcatalyst-hook.exe\" python-format codex)",
+            "commandWindows": "& $(if($env:CODEX_HOME){Join-Path $env:CODEX_HOME 'hooks\\oxcatalyst-hook.exe'}else{Join-Path $env:USERPROFILE '.codex\\hooks\\oxcatalyst-hook.exe'}) python-format codex",
             "timeout": 20,
             "statusMessage": "Formatting Python with Black"
           },
           {
             "type": "command",
             "command": "\"${CODEX_HOME:-$HOME/.codex}/hooks/oxcatalyst-hook\" python-docstrings codex || true",
-            "commandWindows": "cmd /c if defined CODEX_HOME (\"%CODEX_HOME%\\hooks\\oxcatalyst-hook.exe\" python-docstrings codex) else (\"%USERPROFILE%\\.codex\\hooks\\oxcatalyst-hook.exe\" python-docstrings codex)",
+            "commandWindows": "& $(if($env:CODEX_HOME){Join-Path $env:CODEX_HOME 'hooks\\oxcatalyst-hook.exe'}else{Join-Path $env:USERPROFILE '.codex\\hooks\\oxcatalyst-hook.exe'}) python-docstrings codex",
             "timeout": 10,
             "statusMessage": "Checking Python docstrings"
           }
@@ -68,7 +68,7 @@
           {
             "type": "command",
             "command": "\"${CODEX_HOME:-$HOME/.codex}/hooks/oxcatalyst-hook\" compact-snapshot codex || true",
-            "commandWindows": "cmd /c if defined CODEX_HOME (\"%CODEX_HOME%\\hooks\\oxcatalyst-hook.exe\" compact-snapshot codex) else (\"%USERPROFILE%\\.codex\\hooks\\oxcatalyst-hook.exe\" compact-snapshot codex)",
+            "commandWindows": "& $(if($env:CODEX_HOME){Join-Path $env:CODEX_HOME 'hooks\\oxcatalyst-hook.exe'}else{Join-Path $env:USERPROFILE '.codex\\hooks\\oxcatalyst-hook.exe'}) compact-snapshot codex",
             "timeout": 10,
             "statusMessage": "Saving compaction snapshot"
           }

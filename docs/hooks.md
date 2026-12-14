@@ -26,6 +26,19 @@ system message. Oxide's Claude PreToolUse hook
 runs `rtk rewrite`. RTK's Codex notify and lifecycle hooks are separate from the
 Oxcatalyst hook inventory.
 
+## Codex hooks on Windows
+
+Codex on Windows runs a hook's `commandWindows` through its session shell, PowerShell 7
+(`pwsh -NoProfile -Command`), not Oxide bash and not cmd. `hooks/codex.hooks.json` therefore
+uses a PowerShell form that calls the executable with `&` and resolves it with `$env:`:
+`& $(if($env:CODEX_HOME){Join-Path $env:CODEX_HOME 'hooks\oxcatalyst-hook.exe'}else{Join-Path $env:USERPROFILE '.codex\hooks\oxcatalyst-hook.exe'}) <id> codex`.
+It works with `CODEX_HOME` unset. Do not use `cmd /c`, `if defined`, `%VAR%` or bash expansions
+there (`tests/codex_windows_hooks.rs` enforces this). The POSIX `command` key is unchanged.
+Oxide's RTK entry should use the same form
+(`& $(if($env:OXIDE_RTK_PATH){$env:OXIDE_RTK_PATH}else{'rtk'}) hook codex`); the Herdr check
+counts it as the RTK entry. Codex stores a trusted hash per hook in `config.toml`
+(`[hooks.state]`); after a hook command changes, re-trust the hooks once in Codex.
+
 ## Herdr integration check
 
 `oxcatalyst install` and `oxcatalyst update` run Herdr's own integration installer for Claude and

@@ -248,10 +248,7 @@ fn check_config(path: &Path, entry: &DeclaredEntry) -> Vec<String> {
         Err(error) => return vec![format!("mismatch {name} is not valid JSON: {error}")],
     };
     let mut problems = check_session_entry(&doc, &name.to_string(), entry);
-    let rtk = commands(&doc, None)
-        .iter()
-        .filter(|(_, command)| is_rtk(command))
-        .count();
+    let rtk = rtk_hook_count(&doc);
     if rtk != 1 {
         problems.push(format!(
             "mismatch {name} has {rtk} RTK hook entries (expected exactly 1)"
@@ -302,9 +299,36 @@ fn is_rtk(command: &str) -> bool {
     stem == "rtk" || (stem == "oxide-shell" && command.contains(OXIDE_CLAUDE_HOOK))
 }
 
+/// How many hooks are RTK hooks. A hook counts once when its `command` or its `commandWindows`
+/// (the PowerShell form Codex runs on Windows) is an RTK command.
+fn rtk_hook_count(doc: &Value) -> usize {
+    let Some(events) = doc.get("hooks").and_then(Value::as_object) else {
+        return 0;
+    };
+    events
+        .values()
+        .flat_map(|entries| entries.as_array().into_iter().flatten())
+        .flat_map(|entry| {
+            entry
+                .get("hooks")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+        })
+        .filter(|hook| {
+            ["command", "commandWindows"]
+                .iter()
+                .filter_map(|key| hook.get(*key).and_then(Value::as_str))
+                .any(is_rtk)
+        })
+        .count()
+}
+
 /// The executable at the start of a hook command, without quotes. A quoted path may hold spaces.
+/// A leading PowerShell call operator (`& `) is skipped.
 fn executable_of(command: &str) -> &str {
     let trimmed = command.trim_start();
+    let trimmed = trimmed.strip_prefix("& ").map_or(trimmed, str::trim_start);
     match trimmed.strip_prefix('"') {
         Some(rest) => rest.split('"').next().unwrap_or(""),
         None => trimmed.split_whitespace().next().unwrap_or(""),

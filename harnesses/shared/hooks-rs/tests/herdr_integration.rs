@@ -279,3 +279,51 @@ fn link_plugin_refuses_a_plugin_that_has_no_release_build() {
     assert!(error.to_string().contains("zoetrope-plugin.exe"), "{error}");
     assert!(error.to_string().contains("release"), "{error}");
 }
+
+const RTK_PS_COMMAND: &str =
+    "& $(if($env:OXIDE_RTK_PATH){$env:OXIDE_RTK_PATH}else{'rtk'}) hook codex";
+
+fn codex_with_pre_tool_hook(hook: &str) -> String {
+    format!(
+        r#"{{ "hooks": {{
+  "SessionStart": [ {{ "hooks": [ {{ "type": "command", "command": "\"C:/Users/u/.codex/hooks/herdr-agent-state.ps1\" session", "timeout": 10 }} ] }} ],
+  "PreToolUse": [ {{ "matcher": "Bash", "hooks": [ {hook} ] }} ]
+}} }}"#
+    )
+}
+
+#[test]
+fn powershell_rtk_command_windows_form_counts_as_one_rtk_entry() {
+    let dir = temp_dir("rtk-ps-form");
+    let bin = stub_herdr(&dir, CURRENT);
+    let hook = serde_json::json!({
+        "type": "command",
+        "command": "\"${OXIDE_RTK_PATH:-rtk}\" hook codex",
+        "commandWindows": RTK_PS_COMMAND,
+    })
+    .to_string();
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_with_pre_tool_hook(&hook),
+    );
+    assert!(herdr::drift(&bin, &paths).is_empty());
+}
+
+#[test]
+fn powershell_rtk_form_alone_counts_and_a_path_containing_rtk_does_not() {
+    let dir = temp_dir("rtk-ps-only");
+    let bin = stub_herdr(&dir, CURRENT);
+    let rtk = serde_json::json!({"type": "command", "commandWindows": RTK_PS_COMMAND}).to_string();
+    let other = serde_json::json!({
+        "type": "command",
+        "commandWindows": "& C:\\Users\\u\\rtk-notes\\tools\\notify.exe hook codex",
+    })
+    .to_string();
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_with_pre_tool_hook(&format!("{rtk},{other}")),
+    );
+    assert!(herdr::drift(&bin, &paths).is_empty());
+}
