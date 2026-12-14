@@ -9,6 +9,7 @@
  * Register with: codex mcp add oxcatalyst-statusline -- node <path>/server.mjs
  * (the installer writes [mcp_servers.oxcatalyst-statusline] for you).
  */
+import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { readRtkFacts } from "../../claude/statusline/lib/rtk.mjs";
@@ -29,15 +30,16 @@ export const TOOL = {
 };
 
 /** The default facts: the Oxide shell (OXIDE_CODEX_SHELL from the PATH shim, else the Claude variable) and RTK. */
-export async function readDefaultFacts(env = process.env) {
+export async function readDefaultFacts(env = process.env, home = homedir()) {
   const facts = {};
   try {
     const shellPath = env.OXIDE_CODEX_SHELL || env.CLAUDE_CODE_GIT_BASH_PATH;
+    // Stale means a configured path that is gone while an install exists; with no configured path nothing is stale.
     facts.shell = shellPath
-      ? readShellFacts({ CLAUDE_CODE_GIT_BASH_PATH: shellPath })
-      : readInstallRelease() ? { kind: "stale" } : { kind: "missing" };
+      ? readShellFacts({ CLAUDE_CODE_GIT_BASH_PATH: shellPath }, undefined, home)
+      : { kind: "missing" };
     if (facts.shell?.kind === "oxide" && !facts.shell.release) {
-      const release = readInstallRelease();
+      const release = readInstallRelease(home);
       if (release) facts.shell = { ...facts.shell, release };
     }
   } catch {

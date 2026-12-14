@@ -5,9 +5,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHandler, serve, STATE_META, URI } from "../server.mjs";
+import { createHandler, readDefaultFacts, serve, STATE_META, URI } from "../server.mjs";
 import { buildTree, measure, MAX_DEPTH, MAX_NODES } from "../tree.mjs";
 
 const SERVER = fileURLToPath(new URL("../server.mjs", import.meta.url));
@@ -144,5 +146,29 @@ describe("protocol over stdio", () => {
     assert.ok(replies.some((reply) => reply.error?.code === -32700), "parse error reported");
     assert.equal(byId(7).error.code, -32601);
     assert.equal(child.exitCode, 0);
+  });
+});
+
+describe("default facts for the footer", () => {
+  function homeWithInstall(json) {
+    const home = mkdtempSync(join(tmpdir(), "codex-statusline-"));
+    if (json !== undefined) {
+      mkdirSync(join(home, ".oxide"), { recursive: true });
+      writeFileSync(join(home, ".oxide", "install.json"), json);
+    }
+    return home;
+  }
+
+  test("no configured shell path is not stale, even with an Oxide install present", async () => {
+    const home = homeWithInstall("{}");
+    const facts = await readDefaultFacts({}, home);
+    assert.notEqual(facts.shell?.kind, "stale");
+    assert.equal(facts.shell?.kind, "missing");
+  });
+
+  test("a configured path that is gone is stale when install.json exists without a release id", async () => {
+    const home = homeWithInstall("{}");
+    const facts = await readDefaultFacts({ CLAUDE_CODE_GIT_BASH_PATH: join(home, "gone", "bash.exe") }, home);
+    assert.equal(facts.shell?.kind, "stale");
   });
 });
