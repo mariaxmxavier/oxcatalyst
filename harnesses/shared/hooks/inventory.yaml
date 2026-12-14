@@ -87,6 +87,13 @@ hooks:
     timeout: 10
     status: Running desktop-notify-stop
 
+  - id: prefer-oxide
+    description: Deny the PowerShell tool so every command runs through the Oxide shell and RTK; allow it with a warning when the Oxide shell is missing.
+    event: PreToolUse
+    matcher: { claude: PowerShell }
+    timeout: 5
+    status: Preferring the Oxide shell
+
   - id: shell-usage
     description: Count Bash and PowerShell tool calls per session for the status line, so drifting off Oxide bash is visible.
     event: PostToolUse

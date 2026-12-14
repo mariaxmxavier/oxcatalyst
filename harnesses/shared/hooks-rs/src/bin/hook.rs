@@ -13,6 +13,7 @@ use oxcatalyst_hooks::harness_session_start;
 use oxcatalyst_hooks::okf_docs;
 use oxcatalyst_hooks::oxide_claude;
 use oxcatalyst_hooks::oxide_codex;
+use oxcatalyst_hooks::prefer_oxide;
 use oxcatalyst_hooks::python_docstrings;
 use oxcatalyst_hooks::python_format;
 use oxcatalyst_hooks::shell_usage;
@@ -169,6 +170,13 @@ fn run() -> Result<(), String> {
             python_docstrings::check(&event),
             Some(python_docstrings::PASS),
         ),
+        "prefer-oxide" => (
+            prefer_oxide::check(
+                &event,
+                env::var("CLAUDE_CODE_GIT_BASH_PATH").ok().as_deref(),
+            ),
+            None,
+        ),
         "shell-usage" => {
             // Silent counter for the status line: no system message on every tool call.
             shell_usage::record(&event, &env::temp_dir());
@@ -213,6 +221,26 @@ mod tests {
             "blocked"
         );
         assert_eq!(output["systemMessage"], "guard fired");
+    }
+
+    #[test]
+    fn claude_prefer_oxide_denial_and_warning_use_the_pre_tool_contract() {
+        let event = json!({"hook_event_name":"PreToolUse","tool_name":"PowerShell"});
+        let deny = prefer_oxide::check(
+            &event,
+            Some("C:/definitely/missing/bash.exe/../../../../Windows/System32/cmd.exe"),
+        );
+        let output = respond("claude", "prefer-oxide", &event, deny, None).unwrap();
+        assert_eq!(output["hookSpecificOutput"]["permissionDecision"], "deny");
+        let warn = prefer_oxide::check(&event, None);
+        let output = respond("claude", "prefer-oxide", &event, warn, None).unwrap();
+        assert!(output.get("hookSpecificOutput").is_none());
+        assert!(
+            output["systemMessage"]
+                .as_str()
+                .unwrap()
+                .contains("unavailable")
+        );
     }
 
     #[test]

@@ -59,7 +59,7 @@ started with. `update` does not link the plugin again.
 
 ## Lifecycle hooks
 
-- PreToolUse: `uv-preference`, `npm-script-preference`, `no-poll-loops`.
+- PreToolUse: `uv-preference`, `npm-script-preference`, `no-poll-loops`, `prefer-oxide` (Claude only, matcher PowerShell; denies the PowerShell tool in favour of the Oxide Bash tool, and allows it with a warning when the Oxide shell is missing).
 - SessionStart: `harness-session-start` (Claude and Codex; runs the Oxide doctor for each), `compact-restore`.
 - PostToolUse: `python-format`, `python-docstrings`, `shell-usage` (Claude only; counts Bash and PowerShell calls per session for the status line, silently).
 - Notification: `desktop-notify`.
