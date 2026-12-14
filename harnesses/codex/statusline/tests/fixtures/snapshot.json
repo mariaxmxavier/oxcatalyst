@@ -1,0 +1,25 @@
+{
+  "account": {
+    "rate_limits": [
+      {
+        "limit_id": "codex",
+        "limit_name": null,
+        "primary_limit": { "used_percent": 38, "window_minutes": 300, "resets_at": 1797000000 },
+        "secondary_limit": { "used_percent": 12, "window_minutes": 10080, "resets_at": 1797500000 }
+      }
+    ]
+  },
+  "app": { "cli_version": "0.177.4", "display_mode": "standard" },
+  "config": { "statusline_items": ["model", "context-remaining"] },
+  "thread": {
+    "id": "thread-1",
+    "name": "status work",
+    "agent": { "state": "ready" },
+    "model": { "display_name": "GPT-5.5", "id": "gpt-5.5", "provider": "openai" },
+    "workspace": { "cwd": "C:\\repos\\config\\.wt\\status-oxcatalyst" },
+    "usage": {
+      "context": { "context_window_size": 258000, "used_tokens": 61000, "used_percentage": 24 },
+      "total": { "total_input_tokens": 90000, "cache_read_input_tokens": 0, "cache_write_input_tokens": 0, "other_input_tokens": 0, "output_tokens": 4000 }
+    }
+  }
+}

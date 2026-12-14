@@ -1,6 +1,6 @@
 //! Command model and managed-link operations for the oxcatalyst installer CLI.
 
-use super::{codex_hooks, herdr};
+use super::{codex_hooks, codex_statusline, herdr};
 use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -379,6 +379,12 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
             .join("hooks")
             .join("codex.hooks.json"),
         &layout.codex_home.join("hooks.json"),
+        flags.dry_run,
+    )?);
+    // The Codex footer provider (harnesses/codex/statusline) is linked by sync and registered here.
+    output.extend(codex_statusline::register(
+        &layout.codex_home.join("config.toml"),
+        &layout.codex_home.join("statusline").join("server.mjs"),
         flags.dry_run,
     )?);
     output.extend(herdr::install(
@@ -1308,6 +1314,10 @@ fn providers(layout: &Layout) -> [Provider; 2] {
                 (
                     layout.codex_home.join("hooks"),
                     root.join("harnesses").join("shared").join("hooks"),
+                ),
+                (
+                    layout.codex_home.join("statusline"),
+                    root.join("harnesses").join("codex").join("statusline"),
                 ),
             ],
         },

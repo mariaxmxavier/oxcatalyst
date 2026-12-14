@@ -107,10 +107,16 @@ function preciseTokens(count) {
   return formatTokens(count);
 }
 
-function rtkSegment(rtk) {
+/** "rtk ⇣241k 23%" from { saved, pct }; undefined when either is missing. */
+export function rtkText(rtk) {
   const saved = preciseTokens(rtk?.saved);
   if (!saved || !isNumber(rtk.pct)) return undefined;
-  return segment("rtk", 3, [{ text: `rtk ⇣${saved} ${Math.round(rtk.pct)}%`, style: "green" }]);
+  return `rtk ⇣${saved} ${Math.round(rtk.pct)}%`;
+}
+
+function rtkSegment(rtk) {
+  const text = rtkText(rtk);
+  return text ? segment("rtk", 3, [{ text, style: "green" }]) : undefined;
 }
 
 /** "sh oxide 90e8382e" when Claude runs Oxide bash, "sh other" for any other bash. */
@@ -120,6 +126,7 @@ function shellSegment(shell) {
     return segment("shell", 4, [{ text: `sh oxide${release ? ` ${release}` : ""}`, style: "green" }]);
   }
   if (shell?.kind === "missing") return segment("shell", 4, [{ text: "sh MISSING", style: "red" }]);
+  if (shell?.kind === "stale") return segment("shell", 4, [{ text: "sh stale · restart", style: "yellow" }]);
   if (shell?.kind === "other") return segment("shell", 4, [{ text: "sh other", style: "yellow" }]);
   return undefined;
 }
