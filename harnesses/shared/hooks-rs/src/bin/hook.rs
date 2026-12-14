@@ -226,10 +226,7 @@ mod tests {
     #[test]
     fn claude_prefer_oxide_denial_and_warning_use_the_pre_tool_contract() {
         let event = json!({"hook_event_name":"PreToolUse","tool_name":"PowerShell"});
-        let deny = prefer_oxide::check(
-            &event,
-            Some("C:/definitely/missing/bash.exe/../../../../Windows/System32/cmd.exe"),
-        );
+        let deny = prefer_oxide::check(&event, std::env::current_exe().unwrap().to_str());
         let output = respond("claude", "prefer-oxide", &event, deny, None).unwrap();
         assert_eq!(output["hookSpecificOutput"]["permissionDecision"], "deny");
         let warn = prefer_oxide::check(&event, None);
