@@ -36,3 +36,7 @@ The skill discovery and linking behavior was adapted from mattpocock/skills `scr
 
 Upstream skills are Matt Pocock's (github.com/mattpocock/skills, MIT), refreshed weekly by
 `.github/workflows/skills-sync.yml`.
+
+## Herdr
+
+See [How to run Herdr with everything set](harnesses/herdr/README.md) for the full setup: prerequisites, crew roles, Claude and Codex panes, hook trust, the Zoetrope key and troubleshooting.
