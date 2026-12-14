@@ -1,6 +1,6 @@
 //! Command model and managed-link operations for the oxcatalyst installer CLI.
 
-use super::herdr;
+use super::{codex_hooks, herdr};
 use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -357,6 +357,18 @@ pub fn install(layout: &Layout, flags: Flags) -> io::Result<Vec<String>> {
     // Oxide's Claude PreToolUse hook (the RTK entry) is written by the Oxide steps, so Herdr's
     // integration check, which expects exactly one RTK hook per agent, runs after them.
     configure_oxide(layout, flags.dry_run, &mut output)?;
+    // tk init -g --codex adds a plain RTK entry next to Oxide's, so the Codex hooks are merged
+    // and deduplicated before Herdr's check counts RTK entries.
+    output.extend(codex_hooks::deploy(
+        &layout
+            .root
+            .join("harnesses")
+            .join("shared")
+            .join("hooks")
+            .join("codex.hooks.json"),
+        &layout.codex_home.join("hooks.json"),
+        flags.dry_run,
+    )?);
     output.extend(herdr::install(
         &herdr::bin(),
         &herdr_paths(layout),

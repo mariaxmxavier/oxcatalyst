@@ -36,7 +36,7 @@ It works with `CODEX_HOME` unset. Do not use `cmd /c`, `if defined`, `%VAR%` or 
 there (`tests/codex_windows_hooks.rs` enforces this). The POSIX `command` key is unchanged.
 Oxide's RTK entry should use the same form
 (`& $(if($env:OXIDE_RTK_PATH){$env:OXIDE_RTK_PATH}else{'rtk'}) hook codex`); the Herdr check
-counts it as the RTK entry. Codex stores a trusted hash per hook in `config.toml`
+counts it as the RTK entry. oxcatalyst install deploys the template into `~/.codex/hooks.json` (`src/codex_hooks.rs`): it replaces its own `oxcatalyst-hook` entries (including the old `cmd /c if defined` form), keeps Herdr's and unrelated entries, and leaves exactly one RTK entry in Oxide's form (`rtk init -g --codex` adds a plain `rtk hook codex` entry next to it). Codex stores a trusted hash per hook in `config.toml`
 (`[hooks.state]`); after a hook command changes, re-trust the hooks once in Codex.
 
 ## Herdr integration check

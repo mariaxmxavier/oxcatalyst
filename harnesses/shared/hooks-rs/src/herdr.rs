@@ -226,8 +226,11 @@ fn check_status(text: &str, entry: &DeclaredEntry) -> Vec<String> {
             "missing  herdr {name} integration not listed by herdr integration status (run install)"
         )];
     };
-    let want = format!("current ({})", entry.version);
-    if state.starts_with(&want) {
+    // Herdr 0.9.5 prints `current (v11)`; older builds printed `current (11)`.
+    let current = |want: String| state.starts_with(&want);
+    if current(format!("current (v{})", entry.version))
+        || current(format!("current ({})", entry.version))
+    {
         Vec::new()
     } else {
         vec![format!(
@@ -285,7 +288,7 @@ fn check_session_entry(doc: &Value, name: &str, entry: &DeclaredEntry) -> Vec<St
 /// command, so a path or argument that merely contains "rtk" does not count. The executable is
 /// `rtk` or `rtk.exe`, Oxide's Codex hook (`${OXIDE_RTK_PATH:-rtk}`), or Oxide's Claude
 /// PreToolUse hook (`oxide-shell.exe hook claude-pre-tool-use`), which runs `rtk rewrite`.
-fn is_rtk(command: &str) -> bool {
+pub(crate) fn is_rtk(command: &str) -> bool {
     let executable = executable_of(command);
     if executable.contains(RTK_PATH_VARIABLE) {
         return true;

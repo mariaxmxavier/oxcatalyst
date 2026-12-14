@@ -327,3 +327,34 @@ fn powershell_rtk_form_alone_counts_and_a_path_containing_rtk_does_not() {
     );
     assert!(herdr::drift(&bin, &paths).is_empty());
 }
+
+/// Lines recorded from Herdr 0.9.5 `herdr integration status`.
+const HERDR_095_STATUS: &str = "claude: current (v11) (C:\\Users\\u\\.claude\\settings.json)\r\ncodex: current (v10) (C:\\Users\\u\\.codex\\hooks.json)\r\n";
+
+#[test]
+fn install_accepts_the_v_prefixed_status_herdr_0_9_5_prints() {
+    let dir = temp_dir("install-v-prefix");
+    let bin = stub_herdr(&dir, HERDR_095_STATUS);
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_hooks(1),
+    );
+
+    herdr::install(&bin, &paths, false).expect("v-prefixed current status must pass");
+}
+
+#[test]
+fn install_rejects_a_v_prefixed_current_status_for_the_wrong_version() {
+    let dir = temp_dir("install-v-wrong");
+    let status = "claude: current (v10) (C:\\x\\settings.json)\r\ncodex: current (v10) (C:\\x\\hooks.json)\r\n";
+    let bin = stub_herdr(&dir, status);
+    let paths = paths(
+        &dir,
+        &claude_settings(CLAUDE_SESSION_MATCHER),
+        &codex_hooks(1),
+    );
+
+    let error = herdr::install(&bin, &paths, false).expect_err("wrong version must fail");
+    assert!(error.to_string().contains("claude"), "{error}");
+}

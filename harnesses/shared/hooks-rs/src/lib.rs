@@ -1,4 +1,5 @@
 //! Rust implementations of the shared pre-tool-use guard hooks.
+pub mod codex_hooks;
 pub mod codex_notification;
 pub mod compact_restore;
 pub mod compact_snapshot;
