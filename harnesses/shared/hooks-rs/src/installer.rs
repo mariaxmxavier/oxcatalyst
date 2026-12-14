@@ -190,11 +190,7 @@ fn oxide_drift(layout: &Layout) -> io::Result<Vec<String>> {
             .pointer("/active/id")
             .and_then(serde_json::Value::as_str);
         if let Some(id) = active {
-            let bash = oxide_home
-                .join("releases")
-                .join(id)
-                .join("bin")
-                .join("bash.exe");
+            let bash = claude_shell_path(&oxide_home, id);
             let claude = user_environment("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_default();
             if claude.is_empty() {
                 drift.push(format!(
@@ -251,8 +247,24 @@ fn user_environment(name: &str) -> Option<String> {
     }
 }
 
+/// The path Claude Code's `CLAUDE_CODE_GIT_BASH_PATH` must name. Claude only accepts a file called
+/// `bash.exe` or `sh.exe`, so the Oxide name lives in the directory: the stable launcher
+/// `~/.oxide/oxide/bash.exe` that survives reinstalls. Older Oxide installs without the launcher
+/// fall back to the active release's `bin\bash.exe`.
+pub fn claude_shell_path(oxide_home: &Path, release_id: &str) -> PathBuf {
+    let stable = oxide_home.join("oxide").join("bash.exe");
+    if stable.is_file() {
+        return stable;
+    }
+    oxide_home
+        .join("releases")
+        .join(release_id)
+        .join("bin")
+        .join("bash.exe")
+}
+
 /// Codex drift comes from `oxide-shell doctor codex` (read-only): the PATH shim, PATH order,
-/// the `oxide-bash` MCP registration, and stale Oxide-owned `[windows] shell_path` values.
+/// the `oxide` MCP registration, and stale Oxide-owned `[windows] shell_path` values.
 /// Stock Codex does not read `shell_path`, so its absence is never drift.
 fn codex_shell_drift(shell: &Path) -> Vec<String> {
     if !shell.is_file() {
@@ -1133,7 +1145,7 @@ fn configure_oxide(layout: &Layout, dry_run: bool, output: &mut Vec<String>) -> 
             )
         })?;
     let bin = oxide_home.join("releases").join(id).join("bin");
-    let bash = bin.join("bash.exe");
+    let bash = claude_shell_path(&oxide_home, id);
     add_user_path(&[bin], dry_run, output)?;
     #[cfg(windows)]
     {
@@ -1634,6 +1646,26 @@ mod tests {
             assert!(!source.is_empty());
             assert!(installed.starts_with("oxcatalyst-"));
         }
+    }
+
+    #[test]
+    fn claude_shell_path_prefers_the_stable_oxide_launcher_over_the_versioned_release() {
+        let root = temp_root();
+        let release = root.join("releases").join("oxide-abc").join("bin");
+        fs::create_dir_all(&release).unwrap();
+        fs::write(release.join("bash.exe"), "").unwrap();
+        assert_eq!(
+            claude_shell_path(&root, "oxide-abc"),
+            release.join("bash.exe")
+        );
+        let stable = root.join("oxide");
+        fs::create_dir_all(&stable).unwrap();
+        fs::write(stable.join("bash.exe"), "").unwrap();
+        let chosen = claude_shell_path(&root, "oxide-abc");
+        assert_eq!(chosen, stable.join("bash.exe"));
+        assert!(!chosen.to_string_lossy().contains("releases"));
+        assert_eq!(chosen.parent().unwrap().file_name().unwrap(), "oxide");
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

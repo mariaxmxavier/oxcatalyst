@@ -120,3 +120,20 @@ fn codex_session_start_still_runs_the_codex_doctor_not_the_claude_one() {
     assert_eq!(recorded_doctor_args(&shell), "doctor codex --fix --no-log");
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn claude_healthy_session_start_tells_the_model_the_bash_tool_is_oxide() {
+    let home = temp_home("guidance");
+    install_fake_shell(&home);
+    let output = run_session_start(&home, "claude", None);
+    let context = output["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(context.contains("the Bash tool is Oxide"), "{context}");
+    let drift = run_session_start(&home, "claude", Some(DRIFT_LINE));
+    let drift_context = drift["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(!drift_context.contains("the Bash tool is Oxide"));
+    let _ = fs::remove_dir_all(home);
+}

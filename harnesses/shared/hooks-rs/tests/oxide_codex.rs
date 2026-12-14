@@ -59,7 +59,7 @@ fn shell_binary_lives_in_the_stable_oxide_bin_directory() {
 }
 
 #[test]
-fn bash_guidance_names_the_bash_shell_and_the_mcp_tool() {
-    assert!(oxide_codex::BASH_CONTEXT.contains("shell \"bash\""));
-    assert!(oxide_codex::BASH_CONTEXT.contains("oxide-bash MCP tool"));
+fn guidance_names_oxide_and_the_mcp_tool() {
+    assert!(oxide_codex::BASH_CONTEXT.contains("Oxide"));
+    assert!(oxide_codex::BASH_CONTEXT.contains("`oxide` MCP tool"));
 }

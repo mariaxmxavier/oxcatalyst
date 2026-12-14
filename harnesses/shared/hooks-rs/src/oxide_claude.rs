@@ -2,12 +2,15 @@
 //!
 //! Re-checks the Oxide Claude Bash wiring after a Claude Code update by running
 //! `oxide-shell doctor claude --fix`. Its one human line becomes the visible `systemMessage`.
-//! Unlike Codex, no Bash guidance is added: Claude's Bash already runs through Oxide. Missing
+//! When the shell is healthy the model is told the Bash tool is Oxide. Missing
 //! binary, timeout or a missing line all fail open: the hook result is returned unchanged.
 
 use crate::oxide_doctor;
 use serde_json::Value;
 use std::path::Path;
+
+/// Model context added when the Oxide shell is healthy.
+pub const GUIDANCE: &str = crate::oxide_guidance::SHELL_CONTEXT;
 
 /// Doctor arguments for the Claude SessionStart check.
 const DOCTOR_ARGS: &[&str] = &["doctor", "claude", "--fix"];
@@ -25,5 +28,9 @@ pub fn augment(result: Option<Value>, home: &Path) -> Option<Value> {
     let Some(line) = run_doctor(home) else {
         return result;
     };
-    Some(oxide_doctor::with_message(result, &line))
+    let value = oxide_doctor::with_message(result, &line);
+    if crate::oxide_codex::is_healthy(&line) {
+        return Some(crate::oxide_guidance::append_context(value, GUIDANCE));
+    }
+    Some(value)
 }

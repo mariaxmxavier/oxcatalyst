@@ -32,14 +32,14 @@ hooks:
     status: Checking for sleep loops
 
   - id: harness-session-start
-    description: Remind a new agent session that oxcatalyst manage the agent configuration, and re-check the Oxide shell after agent updates (Codex PATH shim and MCP oxide-bash; Claude Bash via oxide-shell doctor claude).
+    description: Remind a new agent session that oxcatalyst manage the agent configuration, and re-check the Oxide shell after agent updates (Codex PATH shim and MCP oxide; Claude Bash via oxide-shell doctor claude).
     event: SessionStart
     matcher: { claude: startup|resume, codex: startup|resume }
     timeout: 10
     status: Checking Oxide shell
 
   - id: okf-docs
-    description: Block the end of a task until every file it wrote has an OKF document (okf-docs skill).
+    description: Block the end of a task until every Markdown file it created has an OKF document (okf-docs skill). Silent unless a .md file was created.
     event: Stop
     matcher: { claude: "" }
     timeout: 20

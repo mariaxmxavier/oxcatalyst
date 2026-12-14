@@ -6,11 +6,11 @@
 //! a missing line all fail open: the hook result is returned unchanged.
 
 use crate::oxide_doctor;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::path::Path;
 
 /// Model context added when the Oxide shell is installed.
-pub const BASH_CONTEXT: &str = "Bash commands: pass shell \"bash\" (Oxide bash is first on PATH) or use the oxide-bash MCP tool.";
+pub const BASH_CONTEXT: &str = crate::oxide_guidance::CODEX_CONTEXT;
 /// Doctor arguments for the Codex SessionStart check.
 const DOCTOR_ARGS: &[&str] = &["doctor", "codex", "--fix", "--no-log"];
 
@@ -36,15 +36,9 @@ pub fn augment(result: Option<Value>, home: &Path) -> Option<Value> {
     let Some(line) = run_doctor(home) else {
         return result;
     };
-    let mut value = oxide_doctor::with_message(result, &line);
+    let value = oxide_doctor::with_message(result, &line);
     if is_healthy(&line) {
-        let context = match value.get("context").and_then(Value::as_str) {
-            Some(existing) if !existing.trim().is_empty() => {
-                format!("{existing}\n{BASH_CONTEXT}")
-            }
-            _ => BASH_CONTEXT.to_owned(),
-        };
-        value["context"] = json!(context);
+        return Some(crate::oxide_guidance::append_context(value, BASH_CONTEXT));
     }
     Some(value)
 }

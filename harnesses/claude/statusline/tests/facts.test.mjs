@@ -224,16 +224,25 @@ describe("shell facts", () => {
 
   test("CLAUDE_CODE_GIT_BASH_PATH under .oxide/releases is reported as oxide with its release", async () => {
     const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
-    const facts = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: OXIDE }, exec, cacheFile: join(scratch, "sh-a.json"), now: 1 });
+    const facts = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: OXIDE }, exists: () => true, exec, cacheFile: join(scratch, "sh-a.json"), now: 1 });
     assert.deepEqual(facts.shell, { kind: "oxide", release: "oxide-90e8382eb625a141" });
   });
 
   test("another bash is reported as other, and no variable omits the fact", async () => {
     const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
-    const other = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: "C:\\Program Files\\Git\\bin\\bash.exe" }, exec, cacheFile: join(scratch, "sh-b.json"), now: 1 });
+    const other = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: "C:\\Program Files\\Git\\bin\\bash.exe" }, exists: () => true, exec, cacheFile: join(scratch, "sh-b.json"), now: 1 });
     assert.deepEqual(other.shell, { kind: "other" });
     const none = await gatherFacts("/x", { env: {}, exec, cacheFile: join(scratch, "sh-c.json"), now: 1 });
     assert.equal(none.shell, undefined);
+  });
+
+  test("the stable oxide launcher is oxide, and a configured path that does not exist is missing", async () => {
+    const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
+    const stable = "C:\\Users\\dudax\\.oxide\\oxide\\bash.exe";
+    const ok = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: stable }, exists: () => true, exec, cacheFile: join(scratch, "sh-f.json"), now: 1 });
+    assert.deepEqual(ok.shell, { kind: "oxide" });
+    const gone = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: OXIDE }, exists: () => false, exec, cacheFile: join(scratch, "sh-g.json"), now: 1 });
+    assert.deepEqual(gone.shell, { kind: "missing" });
   });
 
   test("tool counts come from the per-session state file the PostToolUse hook writes", async () => {

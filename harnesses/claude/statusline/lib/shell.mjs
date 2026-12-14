@@ -3,15 +3,17 @@
  * versus PowerShell tool calls this session made (a state file the shell-usage hook writes).
  * Never throws: a missing fact is undefined.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isNumber } from "./format.mjs";
 
 /** { kind: "oxide", release } for a path under .oxide\releases\<release>\, { kind: "other" } for any other path. */
-export function readShellFacts(env = process.env) {
+export function readShellFacts(env = process.env, exists = existsSync) {
   const path = env.CLAUDE_CODE_GIT_BASH_PATH;
   if (typeof path !== "string" || !path.trim()) return undefined;
+  if (!exists(path)) return { kind: "missing" };
+  if (/[\\/]\.oxide[\\/]oxide[\\/](bash|sh)\.exe$/i.test(path)) return { kind: "oxide" };
   const match = /[\\/]\.oxide[\\/]releases[\\/]([^\\/]+)[\\/]/i.exec(path);
   return match ? { kind: "oxide", release: match[1] } : { kind: "other" };
 }

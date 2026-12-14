@@ -16,6 +16,7 @@ pub mod okf_docs;
 pub mod oxide_claude;
 pub mod oxide_codex;
 pub mod oxide_doctor;
+pub mod oxide_guidance;
 pub mod python_docstrings;
 pub mod python_format;
 pub mod shell_usage;

@@ -19,7 +19,7 @@ symlinks.
 
 The Bash rewrite and RTK integration are owned by Oxide. Install configures Claude's Bash to use
 Oxide. Codex uses stock, latest Codex (no fork, no `windows.shell_path`): a PATH shim
-(`~/.oxide/bin/codex.exe`) and the `oxide-bash` MCP server provide Oxide Bash. The SessionStart
+(`~/.oxide/bin/codex.exe`) and the `oxide` MCP server provide Oxide Bash. The SessionStart
 hook re-checks that wiring with `oxide-shell doctor codex --fix`. The Claude SessionStart hook
 (`harness-session-start claude`) runs `oxide-shell doctor claude --fix` and shows its line as the
 system message. Oxide's Claude PreToolUse hook

@@ -181,6 +181,8 @@ describe("shell and tool segments", () => {
     assert.match(oxide, /sh oxide 90e8382e/);
     const other = renderStatusLine(input, { shell: { kind: "other" } }, { now: NOW, color: false });
     assert.match(other, /sh other/);
+    assert.match(renderStatusLine(input, { shell: { kind: "missing" } }, { now: NOW, color: false }), /sh MISSING/);
+    assert.match(renderStatusLine(input, { shell: { kind: "oxide" } }, { now: NOW, color: false }), /sh oxide/);
     assert.doesNotMatch(renderStatusLine(input, {}, { now: NOW, color: false }), /sh /);
   });
 
