@@ -28,5 +28,5 @@ node --test harnesses/claude/statusline/tests/
 - `COLUMNS` limits the width (the line keeps 4 columns of margin).
 - `NO_COLOR` disables color.
 - `OXIDE_RTK_PATH` points at the RTK executable (falls back to `rtk` on PATH). RTK output is cached for 10 seconds in the temp folder, keyed by executable path.
-- `CLAUDE_CODE_GIT_BASH_PATH` decides the `sh oxide <release>` / `sh other` segment; `bash N / ps M` turns red when PowerShell calls outnumber Bash calls.
+- `CLAUDE_CODE_GIT_BASH_PATH` decides the `sh oxide <release>` / `sh other` segment. When the path no longer exists but an Oxide install does (`~/.oxide/oxide/bash.exe`, or the active release in `~/.oxide/install.json`), the segment is a yellow `sh oxide stale · restart` (restart Claude Code); red `sh MISSING` means no Oxide shell exists at all. `bash N / ps M` turns red when PowerShell calls outnumber Bash calls.
 - `CLAUDE_STATUSLINE_NOW` pins the clock (epoch milliseconds), used by tests.

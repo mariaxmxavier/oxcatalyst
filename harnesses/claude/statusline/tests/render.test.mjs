@@ -186,6 +186,37 @@ describe("shell and tool segments", () => {
     assert.doesNotMatch(renderStatusLine(input, {}, { now: NOW, color: false }), /sh /);
   });
 
+  test("a stale oxide shell is a yellow restart hint, not a red MISSING", () => {
+    const input = fixture("no-rate-limits.json");
+    const plain = renderStatusLine(input, { shell: { kind: "stale" } }, { now: NOW, color: false });
+    assert.match(plain, /sh oxide stale · restart/);
+    assert.doesNotMatch(plain, /MISSING/);
+    const colored = renderStatusLine(input, { shell: { kind: "stale" } }, { now: NOW, color: true });
+    assert.match(colored, /\u001b\[33msh oxide stale · restart/);
+  });
+
+  test("regression: a real Claude Code payload with a stale shell still shows branch, 5h, 7d and the shell", () => {
+    const input = {
+      session_id: "real-0001",
+      cwd: "C:\\repos\\config\\oxcatalyst",
+      model: { id: "claude-sonnet-5-5", display_name: "Sonnet 5.5" },
+      workspace: { current_dir: "C:\\repos\\config\\oxcatalyst", project_dir: "C:\\repos\\config" },
+      context_window: { context_window_size: 200000, used_percentage: 31, remaining_percentage: 69 },
+      cost: { total_cost_usd: 1.23, total_duration_ms: 600000 },
+      rate_limits: {
+        five_hour: { used_percentage: 41, resets_at: NOW / 1000 + 4320 },
+        seven_day: { used_percentage: 17, resets_at: NOW / 1000 + 259200 },
+      },
+    };
+    const line = renderStatusLine(input, { git: { branch: "herdr-integration" }, shell: { kind: "stale" } }, { now: NOW, color: false });
+    assert.match(line, /⎇ herdr-integration/);
+    assert.match(line, /5h 59%/);
+    assert.match(line, /7d 83%/);
+    assert.match(line, /sh oxide stale · restart/);
+    assert.match(line, /ctx 69%/);
+    assert.match(line, /\$1\.23/);
+  });
+
   test("tool counts show bash against powershell", () => {
     const line = renderStatusLine(fixture("no-rate-limits.json"), { tools: { bash: 12, powershell: 3 } }, { now: NOW, color: false });
     assert.match(line, /bash 12 \/ ps 3/);

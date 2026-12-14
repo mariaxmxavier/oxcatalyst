@@ -4,18 +4,34 @@
  * Never throws: a missing fact is undefined.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { isNumber } from "./format.mjs";
 
-/** { kind: "oxide", release } for a path under .oxide\releases\<release>\, { kind: "other" } for any other path. */
-export function readShellFacts(env = process.env, exists = existsSync) {
+/**
+ * { kind: "oxide", release } for a path under .oxide\releases\<release>\, { kind: "other" } for any other path.
+ * A configured path that no longer exists is { kind: "stale" } when an Oxide install is present (the
+ * running Claude Code inherited a deleted release folder; a restart fixes it) and { kind: "missing" }
+ * when there is no Oxide shell at all.
+ */
+export function readShellFacts(env = process.env, exists = existsSync, { home = homedir(), readText = (p) => readFileSync(p, "utf8") } = {}) {
   const path = env.CLAUDE_CODE_GIT_BASH_PATH;
   if (typeof path !== "string" || !path.trim()) return undefined;
-  if (!exists(path)) return { kind: "missing" };
+  if (!exists(path)) return oxideInstalled(home, exists, readText) ? { kind: "stale" } : { kind: "missing" };
   if (/[\\/]\.oxide[\\/]oxide[\\/](bash|sh)\.exe$/i.test(path)) return { kind: "oxide" };
   const match = /[\\/]\.oxide[\\/]releases[\\/]([^\\/]+)[\\/]/i.exec(path);
   return match ? { kind: "oxide", release: match[1] } : { kind: "other" };
+}
+
+/** True when ~/.oxide/oxide/bash.exe or the active release in ~/.oxide/install.json has a bin/bash.exe. */
+function oxideInstalled(home, exists, readText) {
+  try {
+    if (exists(join(home, ".oxide", "oxide", "bash.exe"))) return true;
+    const active = JSON.parse(readText(join(home, ".oxide", "install.json")))?.active?.id;
+    return typeof active === "string" && /^[\w.-]+$/.test(active) && exists(join(home, ".oxide", "releases", active, "bin", "bash.exe"));
+  } catch {
+    return false;
+  }
 }
 
 /** Same file name the shell-usage hook writes: oxcatalyst-shell-usage-<session>.json in the temp dir. */

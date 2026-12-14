@@ -245,6 +245,25 @@ describe("shell facts", () => {
     assert.deepEqual(gone.shell, { kind: "missing" });
   });
 
+  test("a deleted release path with an Oxide install present is stale, with none it is missing", async () => {
+    const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
+    const home = "C:\\Users\\dudax";
+    const env = { CLAUDE_CODE_GIT_BASH_PATH: OXIDE };
+    const installJson = JSON.stringify({ schema: 1, active: { id: "oxide-be9d8e6418f3120c" } });
+    const present = new Set([`${home}\\.oxide\\releases\\oxide-be9d8e6418f3120c\\bin\\bash.exe`.replaceAll("\\", "/")]);
+    const exists = (p) => present.has(String(p).replaceAll("\\", "/"));
+    const readText = () => installJson;
+    const active = await gatherFacts("/x", { env, exists, home, readText, exec, cacheFile: join(scratch, "sh-h.json"), now: 1 });
+    assert.deepEqual(active.shell, { kind: "stale" });
+    present.clear();
+    present.add(`${home}\\.oxide\\oxide\\bash.exe`.replaceAll("\\", "/"));
+    const stable = await gatherFacts("/x", { env, exists, home, readText: () => { throw new Error("no install.json"); }, exec, cacheFile: join(scratch, "sh-i.json"), now: 1 });
+    assert.deepEqual(stable.shell, { kind: "stale" });
+    present.clear();
+    const none = await gatherFacts("/x", { env, exists, home, readText, exec, cacheFile: join(scratch, "sh-j.json"), now: 1 });
+    assert.deepEqual(none.shell, { kind: "missing" });
+  });
+
   test("tool counts come from the per-session state file the PostToolUse hook writes", async () => {
     const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
     writeFileSync(join(scratch, "oxcatalyst-shell-usage-sess1.json"), JSON.stringify({ bash: 2, powershell: 1 }));

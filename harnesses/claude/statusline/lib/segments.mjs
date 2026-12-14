@@ -119,6 +119,7 @@ function shellSegment(shell) {
     const release = typeof shell.release === "string" ? shell.release.replace(/^oxide-/, "").slice(0, 8) : "";
     return segment("shell", 4, [{ text: `sh oxide${release ? ` ${release}` : ""}`, style: "green" }]);
   }
+  if (shell?.kind === "stale") return segment("shell", 4, [{ text: "sh oxide stale · restart", style: "yellow" }]);
   if (shell?.kind === "missing") return segment("shell", 4, [{ text: "sh MISSING", style: "red" }]);
   if (shell?.kind === "other") return segment("shell", 4, [{ text: "sh other", style: "yellow" }]);
   return undefined;
