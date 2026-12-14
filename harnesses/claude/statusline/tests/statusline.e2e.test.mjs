@@ -21,6 +21,7 @@ const fixture = (name) => JSON.parse(readFileSync(join(HERE, "fixtures", name), 
 function run(args, stdin, extraEnv = {}) {
   const env = {
     ...process.env,
+    CLAUDE_CODE_GIT_BASH_PATH: "",
     CLAUDE_STATUSLINE_NOW: NOW,
     COLUMNS: "300",
     NO_COLOR: "1",

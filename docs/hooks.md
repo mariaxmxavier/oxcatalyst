@@ -19,7 +19,7 @@ symlinks.
 
 The Bash rewrite and RTK integration are owned by Oxide. Install configures Claude's Bash to use
 Oxide. Codex uses stock, latest Codex (no fork, no `windows.shell_path`): a PATH shim
-(`~/.oxide/bin/codex.exe`) and the `oxide-bash` MCP server provide Oxide Bash. The SessionStart
+(`~/.oxide/bin/codex.exe`) and the `oxide` MCP server provide Oxide Bash. The SessionStart
 hook re-checks that wiring with `oxide-shell doctor codex --fix`. The Claude SessionStart hook
 (`harness-session-start claude`) runs `oxide-shell doctor claude --fix` and shows its line as the
 system message. Oxide's Claude PreToolUse hook
@@ -61,7 +61,7 @@ started with. `update` does not link the plugin again.
 
 - PreToolUse: `uv-preference`, `npm-script-preference`, `no-poll-loops`.
 - SessionStart: `harness-session-start` (Claude and Codex; runs the Oxide doctor for each), `compact-restore`.
-- PostToolUse: `python-format`, `python-docstrings`.
+- PostToolUse: `python-format`, `python-docstrings`, `shell-usage` (Claude only; counts Bash and PowerShell calls per session for the status line, silently).
 - Notification: `desktop-notify`.
 - PreCompact: `compact-snapshot`.
 - Stop: `okf-docs`, `desktop-notify-stop`.

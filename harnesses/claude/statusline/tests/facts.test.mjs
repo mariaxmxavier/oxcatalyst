@@ -218,3 +218,45 @@ describe("gatherFacts", () => {
     assert.equal(facts.rtk, undefined);
   });
 });
+
+describe("shell facts", () => {
+  const OXIDE = "C:\\Users\\dudax\\.oxide\\releases\\oxide-90e8382eb625a141\\bin\\bash.exe";
+
+  test("CLAUDE_CODE_GIT_BASH_PATH under .oxide/releases is reported as oxide with its release", async () => {
+    const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
+    const facts = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: OXIDE }, exists: () => true, exec, cacheFile: join(scratch, "sh-a.json"), now: 1 });
+    assert.deepEqual(facts.shell, { kind: "oxide", release: "oxide-90e8382eb625a141" });
+  });
+
+  test("another bash is reported as other, and no variable omits the fact", async () => {
+    const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
+    const other = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: "C:\\Program Files\\Git\\bin\\bash.exe" }, exists: () => true, exec, cacheFile: join(scratch, "sh-b.json"), now: 1 });
+    assert.deepEqual(other.shell, { kind: "other" });
+    const none = await gatherFacts("/x", { env: {}, exec, cacheFile: join(scratch, "sh-c.json"), now: 1 });
+    assert.equal(none.shell, undefined);
+  });
+
+  test("the stable oxide launcher is oxide, and a configured path that does not exist is missing", async () => {
+    const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
+    const stable = "C:\\Users\\dudax\\.oxide\\oxide\\bash.exe";
+    const ok = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: stable }, exists: () => true, exec, cacheFile: join(scratch, "sh-f.json"), now: 1 });
+    assert.deepEqual(ok.shell, { kind: "oxide" });
+    const gone = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: OXIDE }, exists: () => false, exec, cacheFile: join(scratch, "sh-g.json"), now: 1 });
+    assert.deepEqual(gone.shell, { kind: "missing" });
+  });
+
+  test("tool counts come from the per-session state file the PostToolUse hook writes", async () => {
+    const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
+    writeFileSync(join(scratch, "oxcatalyst-shell-usage-sess1.json"), JSON.stringify({ bash: 2, powershell: 1 }));
+    const facts = await gatherFacts("/x", { env: {}, exec, cacheFile: join(scratch, "sh-d.json"), now: 1, sessionId: "sess1", stateDir: scratch });
+    assert.deepEqual(facts.tools, { bash: 2, powershell: 1 });
+    const missing = await gatherFacts("/x", { env: {}, exec, cacheFile: join(scratch, "sh-e.json"), now: 1, sessionId: "nope", stateDir: scratch });
+    assert.equal(missing.tools, undefined);
+  });
+});
+
+describe("rtk cache", () => {
+  test("the cache lives 10 seconds so the number follows new savings", () => {
+    assert.equal(RTK_CACHE_TTL_MS, 10_000);
+  });
+});

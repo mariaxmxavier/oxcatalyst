@@ -49,7 +49,7 @@ async function main(argv, env) {
 
   try {
     const cwd = input.workspace?.current_dir ?? input.cwd;
-    const facts = await gatherFacts(cwd, { timeoutMs: GIT_TIMEOUT_MS, env });
+    const facts = await gatherFacts(cwd, { timeoutMs: GIT_TIMEOUT_MS, env, sessionId: input.session_id });
     write(renderStatusLine(input, facts, opts));
   } catch (error) {
     process.stderr.write(`statusline: ${error?.message ?? error}\n`);
@@ -65,3 +65,4 @@ try {
   // Never fail the status line.
 }
 process.exitCode = 0;
+

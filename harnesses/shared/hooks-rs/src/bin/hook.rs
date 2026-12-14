@@ -15,6 +15,7 @@ use oxcatalyst_hooks::oxide_claude;
 use oxcatalyst_hooks::oxide_codex;
 use oxcatalyst_hooks::python_docstrings;
 use oxcatalyst_hooks::python_format;
+use oxcatalyst_hooks::shell_usage;
 
 const BLOCK_EVENTS: &[&str] = &["PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop"];
 const CONTEXT_EVENTS: &[&str] = &[
@@ -168,7 +169,18 @@ fn run() -> Result<(), String> {
             python_docstrings::check(&event),
             Some(python_docstrings::PASS),
         ),
-        "okf-docs" => (okf_docs::check(&event), Some(okf_docs::PASS)),
+        "shell-usage" => {
+            // Silent counter for the status line: no system message on every tool call.
+            shell_usage::record(&event, &env::temp_dir());
+            return Ok(());
+        }
+        "okf-docs" => {
+            // Quiet unless Markdown was created and its OKF documents are missing.
+            let Some(result) = okf_docs::check(&event) else {
+                return Ok(());
+            };
+            (Some(result), None)
+        }
         _ => return Err(format!("hook not ported to Rust yet: {id}")),
     };
     if let Some(output) = respond(&harness, &id, &event, result, pass) {

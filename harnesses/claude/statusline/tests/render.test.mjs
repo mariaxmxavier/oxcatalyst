@@ -173,3 +173,31 @@ describe("fallbackLine", () => {
     assert.equal(fallbackLine({}), "Claude");
   });
 });
+
+describe("shell and tool segments", () => {
+  test("oxide shell shows its release, other shell and missing shell show differently or not at all", () => {
+    const input = fixture("no-rate-limits.json");
+    const oxide = renderStatusLine(input, { shell: { kind: "oxide", release: "oxide-90e8382eb625a141" } }, { now: NOW, color: false });
+    assert.match(oxide, /sh oxide 90e8382e/);
+    const other = renderStatusLine(input, { shell: { kind: "other" } }, { now: NOW, color: false });
+    assert.match(other, /sh other/);
+    assert.match(renderStatusLine(input, { shell: { kind: "missing" } }, { now: NOW, color: false }), /sh MISSING/);
+    assert.match(renderStatusLine(input, { shell: { kind: "oxide" } }, { now: NOW, color: false }), /sh oxide/);
+    assert.doesNotMatch(renderStatusLine(input, {}, { now: NOW, color: false }), /sh /);
+  });
+
+  test("tool counts show bash against powershell", () => {
+    const line = renderStatusLine(fixture("no-rate-limits.json"), { tools: { bash: 12, powershell: 3 } }, { now: NOW, color: false });
+    assert.match(line, /bash 12 \/ ps 3/);
+  });
+
+  test("powershell outnumbering bash is red", () => {
+    const line = renderStatusLine(fixture("no-rate-limits.json"), { tools: { bash: 1, powershell: 5 } }, { now: NOW, color: true });
+    assert.match(line, /\u001b\[31mbash 1 \/ ps 5/);
+  });
+
+  test("rtk savings keep one decimal below a million", () => {
+    const line = renderStatusLine(fixture("no-rate-limits.json"), { rtk: { saved: 241436, pct: 23.4 } }, { now: NOW, color: false });
+    assert.match(line, /rtk ⇣241\.4k 23%/);
+  });
+});
