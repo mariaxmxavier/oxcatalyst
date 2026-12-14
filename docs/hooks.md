@@ -48,7 +48,7 @@ started with. `update` does not link the plugin again.
 
 - PreToolUse: `uv-preference`, `npm-script-preference`, `no-poll-loops`.
 - SessionStart: `harness-session-start` (Claude and Codex; runs the Oxide doctor for each), `compact-restore`.
-- PostToolUse: `python-format`, `python-docstrings`.
+- PostToolUse: `python-format`, `python-docstrings`, `shell-usage` (Claude only; counts Bash and PowerShell calls per session for the status line, silently).
 - Notification: `desktop-notify`.
 - PreCompact: `compact-snapshot`.
 - Stop: `okf-docs`, `desktop-notify-stop`.

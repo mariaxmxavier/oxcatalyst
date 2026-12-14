@@ -1,0 +1,35 @@
+/**
+ * Shell facts: which bash Claude Code runs (from CLAUDE_CODE_GIT_BASH_PATH) and how many Bash
+ * versus PowerShell tool calls this session made (a state file the shell-usage hook writes).
+ * Never throws: a missing fact is undefined.
+ */
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { isNumber } from "./format.mjs";
+
+/** { kind: "oxide", release } for a path under .oxide\releases\<release>\, { kind: "other" } for any other path. */
+export function readShellFacts(env = process.env) {
+  const path = env.CLAUDE_CODE_GIT_BASH_PATH;
+  if (typeof path !== "string" || !path.trim()) return undefined;
+  const match = /[\\/]\.oxide[\\/]releases[\\/]([^\\/]+)[\\/]/i.exec(path);
+  return match ? { kind: "oxide", release: match[1] } : { kind: "other" };
+}
+
+/** Same file name the shell-usage hook writes: oxcatalyst-shell-usage-<session>.json in the temp dir. */
+export function toolUsageFile(sessionId, dir = tmpdir()) {
+  const safe = String(sessionId).replace(/[^A-Za-z0-9_-]/g, "_");
+  return join(dir, `oxcatalyst-shell-usage-${safe}.json`);
+}
+
+export function readToolFacts(sessionId, dir = tmpdir()) {
+  if (typeof sessionId !== "string" || !sessionId) return undefined;
+  try {
+    const value = JSON.parse(readFileSync(toolUsageFile(sessionId, dir), "utf8"));
+    const bash = isNumber(value?.bash) ? value.bash : 0;
+    const powershell = isNumber(value?.powershell) ? value.powershell : 0;
+    return { bash, powershell };
+  } catch {
+    return undefined;
+  }
+}

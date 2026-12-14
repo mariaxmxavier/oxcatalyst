@@ -101,10 +101,33 @@ function contextSegment(input) {
   ]);
 }
 
+/** "241.4k" below a million (one decimal, so small changes show), else the shared token format. */
+function preciseTokens(count) {
+  if (isNumber(count) && count >= 1000 && count < 1e6) return `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return formatTokens(count);
+}
+
 function rtkSegment(rtk) {
-  const saved = formatTokens(rtk?.saved);
+  const saved = preciseTokens(rtk?.saved);
   if (!saved || !isNumber(rtk.pct)) return undefined;
   return segment("rtk", 3, [{ text: `rtk ⇣${saved} ${Math.round(rtk.pct)}%`, style: "green" }]);
+}
+
+/** "sh oxide 90e8382e" when Claude runs Oxide bash, "sh other" for any other bash. */
+function shellSegment(shell) {
+  if (shell?.kind === "oxide") {
+    const release = typeof shell.release === "string" ? shell.release.replace(/^oxide-/, "").slice(0, 8) : "";
+    return segment("shell", 4, [{ text: `sh oxide${release ? ` ${release}` : ""}`, style: "green" }]);
+  }
+  if (shell?.kind === "other") return segment("shell", 4, [{ text: "sh other", style: "yellow" }]);
+  return undefined;
+}
+
+/** "bash 12 / ps 3"; red once PowerShell calls outnumber Bash calls, which is what the agent drifting off Oxide bash looks like. */
+function toolsSegment(tools) {
+  if (!tools || !isNumber(tools.bash) || !isNumber(tools.powershell)) return undefined;
+  const style = tools.powershell > tools.bash ? "red" : "gray";
+  return segment("tools", 4, [{ text: `bash ${tools.bash} / ps ${tools.powershell}`, style }]);
 }
 
 /** Segments in display order. Higher priority survives longer when the line is too wide. */
@@ -128,6 +151,8 @@ export function buildMainSegments(input, facts = {}, now = 0) {
     segment("usage", 8.5, withGlyph("◔ ", "gray", usage)),
     segment("cost", 3, [{ text: formatUsd(cost.total_cost_usd), style: "yellow" }]),
     segment("duration", 2, withGlyph("⏱ ", "gray", [{ text: elapsed, style: "gray" }])),
+    shellSegment(facts.shell),
+    toolsSegment(facts.tools),
     rtkSegment(facts.rtk),
     segment("session", 1, [{ text: sessionId, style: "gray" }]),
   ].filter(Boolean);
@@ -147,3 +172,4 @@ export function fitSegments(segments, maxWidth) {
   }
   return kept;
 }
+

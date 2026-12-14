@@ -86,3 +86,10 @@ hooks:
     matcher: { claude: "" }
     timeout: 10
     status: Running desktop-notify-stop
+
+  - id: shell-usage
+    description: Count Bash and PowerShell tool calls per session for the status line, so drifting off Oxide bash is visible.
+    event: PostToolUse
+    matcher: { claude: Bash|PowerShell }
+    timeout: 5
+    status: Recording shell usage

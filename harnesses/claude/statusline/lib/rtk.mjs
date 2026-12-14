@@ -1,8 +1,8 @@
 /**
- * RTK adapter: token savings from `rtk gain -f json`, cached for 60 seconds in a temp file.
+ * RTK adapter: token savings from `rtk gain -f json`, cached for 10 seconds in a temp file.
  *
  * The executable is OXIDE_RTK_PATH when set, otherwise `rtk` on PATH. Both a success and a
- * failure are cached, so a missing or slow RTK costs one run per minute, not one per refresh.
+ * failure are cached, so a missing or slow RTK costs one run per 10 seconds, not one per refresh.
  * Never throws: a missing fact is undefined.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { execFileText } from "./exec.mjs";
 import { isNumber } from "./format.mjs";
 
-export const RTK_CACHE_TTL_MS = 60_000;
+export const RTK_CACHE_TTL_MS = 10_000;
 export const RTK_TIMEOUT_MS = 800;
 const CACHE_NAME = "claude-statusline-rtk.json";
 
@@ -72,3 +72,4 @@ export async function readRtkFacts({
   writeCache(cacheFile, { at: now, exe: executable, rtk: rtk ?? null });
   return rtk;
 }
+

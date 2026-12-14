@@ -18,6 +18,7 @@ pub mod oxide_codex;
 pub mod oxide_doctor;
 pub mod python_docstrings;
 pub mod python_format;
+pub mod shell_usage;
 pub mod wizard;
 use regex::Regex;
 use serde_json::{Value, json};
