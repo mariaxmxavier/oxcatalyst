@@ -239,9 +239,9 @@ describe("shell facts", () => {
   test("the stable oxide launcher is oxide, and a configured path that does not exist is missing", async () => {
     const { exec } = fakeExec({ git: new Error("x"), rtk: new Error("x") });
     const stable = "C:\\Users\\dudax\\.oxide\\oxide\\bash.exe";
-    const ok = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: stable }, exists: () => true, exec, cacheFile: join(scratch, "sh-f.json"), now: 1 });
+    const ok = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: stable }, exists: () => true, exec, cacheFile: join(scratch, "sh-f.json"), now: 1, home: scratch });
     assert.deepEqual(ok.shell, { kind: "oxide" });
-    const gone = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: OXIDE }, exists: () => false, exec, cacheFile: join(scratch, "sh-g.json"), now: 1 });
+    const gone = await gatherFacts("/x", { env: { CLAUDE_CODE_GIT_BASH_PATH: OXIDE }, exists: () => false, exec, cacheFile: join(scratch, "sh-g.json"), now: 1, home: scratch });
     assert.deepEqual(gone.shell, { kind: "missing" });
   });
 

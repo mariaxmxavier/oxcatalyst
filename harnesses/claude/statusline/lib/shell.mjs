@@ -27,10 +27,28 @@ export function readShellFacts(env = process.env, exists = existsSync, { home = 
 function oxideInstalled(home, exists, readText) {
   try {
     if (exists(join(home, ".oxide", "oxide", "bash.exe"))) return true;
-    const active = JSON.parse(readText(join(home, ".oxide", "install.json")))?.active?.id;
+    const active = JSON.parse(readText(installFile(home)))?.active?.id;
     return typeof active === "string" && /^[\w.-]+$/.test(active) && exists(join(home, ".oxide", "releases", active, "bin", "bash.exe"));
   } catch {
     return false;
+  }
+}
+
+/** Path of the Oxide install record: ~\\.oxide\\install.json. */
+export function installFile(home = homedir()) {
+  return join(home, ".oxide", "install.json");
+}
+
+/** The active Oxide release from install.json, shortened to 8 characters ("oxide-be9d8e64..." -> "be9d8e64"). */
+export function readInstallRelease(home = homedir(), exists = existsSync) {
+  try {
+    if (!exists(installFile(home))) return undefined;
+    const id = JSON.parse(readFileSync(installFile(home), "utf8"))?.active?.id;
+    if (typeof id !== "string") return undefined;
+    const release = id.replace(/^oxide-/, "").slice(0, 8);
+    return release || undefined;
+  } catch {
+    return undefined;
   }
 }
 

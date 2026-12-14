@@ -6,7 +6,7 @@
  */
 import { readGitFacts } from "./lib/git.mjs";
 import { readRtkFacts } from "./lib/rtk.mjs";
-import { readShellFacts, readToolFacts } from "./lib/shell.mjs";
+import { readInstallRelease, readShellFacts, readToolFacts } from "./lib/shell.mjs";
 
 const DEFAULT_TIMEOUT_MS = 1000;
 
@@ -24,6 +24,11 @@ export async function gatherFacts(cwd, { timeoutMs = DEFAULT_TIMEOUT_MS, env = p
   if (rtk) facts.rtk = rtk;
   const shell = readShellFacts(env, exists, { home, readText });
   if (shell) facts.shell = shell;
+  // The stable launcher path does not name the release, so it comes from install.json.
+  if (shell?.kind === "oxide" && !shell.release) {
+    const release = readInstallRelease(home, exists);
+    if (release) facts.shell = { ...shell, release };
+  }
   const tools = readToolFacts(sessionId, stateDir);
   if (tools) facts.tools = tools;
   return facts;
