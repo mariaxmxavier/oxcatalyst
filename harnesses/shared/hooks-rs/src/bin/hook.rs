@@ -174,7 +174,13 @@ fn run() -> Result<(), String> {
             shell_usage::record(&event, &env::temp_dir());
             return Ok(());
         }
-        "okf-docs" => (okf_docs::check(&event), Some(okf_docs::PASS)),
+        "okf-docs" => {
+            // Quiet unless Markdown was created and its OKF documents are missing.
+            let Some(result) = okf_docs::check(&event) else {
+                return Ok(());
+            };
+            (Some(result), None)
+        }
         _ => return Err(format!("hook not ported to Rust yet: {id}")),
     };
     if let Some(output) = respond(&harness, &id, &event, result, pass) {

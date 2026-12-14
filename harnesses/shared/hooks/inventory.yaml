@@ -43,7 +43,7 @@ hooks:
     event: Stop
     matcher: { claude: "" }
     timeout: 20
-    status: Checking OKF documentation
+    status: Checking docs
 
   - id: python-format
     description: Run Black on Python files a file-edit tool just wrote inside the working directory.

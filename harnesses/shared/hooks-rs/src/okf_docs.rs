@@ -18,7 +18,7 @@ pub fn written_paths(transcript: &str, cwd: &Path) -> Vec<String> {
     let mut found = Vec::new();
     let mut seen = HashSet::new();
     for line in transcript.split('\n') {
-        if !line.contains("\"tool_use\"") {
+        if !line.contains("\"tool_use\"") || !line.to_ascii_lowercase().contains(".md\"") {
             continue;
         }
         let Ok(entry) = serde_json::from_str::<Value>(line) else {
@@ -66,12 +66,21 @@ pub fn written_paths(transcript: &str, cwd: &Path) -> Vec<String> {
                 continue;
             }
             let rel = components.join("/");
+            if !is_concept_markdown(&rel) {
+                continue;
+            }
             if seen.insert(rel.clone()) {
                 found.push(rel);
             }
         }
     }
     found
+}
+
+/// A Markdown file other than the generated `index.md` / `log.md`.
+fn is_concept_markdown(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel).to_ascii_lowercase();
+    name.ends_with(".md") && name != "index.md" && name != "log.md"
 }
 
 /// Required documents and their failure reasons, empty when the written paths are indexed.
@@ -89,8 +98,7 @@ pub fn missing_docs(cwd: &Path, paths: &[String]) -> Vec<(String, String)> {
         }
     };
     for rel in paths {
-        let name = rel.rsplit('/').next().unwrap_or(rel);
-        if name == "index.md" || name == "log.md" || !name.ends_with(".md") {
+        if !is_concept_markdown(rel) {
             continue;
         }
         if let Some(reason) = document_problem(&cwd.join(rel), true, false) {
